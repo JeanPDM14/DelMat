@@ -1,0 +1,15 @@
+.env
+*.pyc
+__pycache__/
+.pytest_cache/
+node_modules/
+dist/
+.local-bin/
+.python/
+.venv/
+backend/test_med_system.db
+backend/test_med_system_master.db
+test_med_system*.db
+backend/storage/
+storage/
+postgres_data/

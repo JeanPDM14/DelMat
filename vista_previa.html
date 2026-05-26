@@ -1,0 +1,1491 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Vista previa - Clinica DelMat</title>
+  <style>
+    :root {
+      --brand: #1C6F8A;
+      --brand-dark: #155D74;
+      --brand-light: #3D9CBE;
+      --brand-soft: #EAF7FB;
+      --accent: #A3C633;
+      --text: #0f172a;
+      --muted: #64748b;
+      --line: #e2e8f0;
+      --page: #f8fafc;
+      --card: #ffffff;
+      --green: #059669;
+      --amber: #d97706;
+      --rose: #e11d48;
+      --cyan: #0891b2;
+    }
+
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: var(--page);
+      color: var(--text);
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    }
+    button, input, textarea, select { font: inherit; }
+    button { cursor: pointer; }
+    .app { display: flex; min-height: 100vh; }
+    .sidebar {
+      width: 280px;
+      background: var(--card);
+      border-right: 1px solid var(--line);
+      display: flex;
+      flex-direction: column;
+      position: sticky;
+      top: 0;
+      height: 100vh;
+    }
+    .brand {
+      height: 76px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 0 20px;
+      border-bottom: 1px solid #eef2f7;
+    }
+    .brand-logo {
+      display: block;
+      width: 210px;
+      max-width: 100%;
+      height: auto;
+    }
+    .brand-logo-symbol {
+      display: block;
+      width: 54px;
+      height: auto;
+    }
+    .brand-mark, .avatar, .nav-icon {
+      display: grid;
+      place-items: center;
+      border-radius: 8px;
+      flex: 0 0 auto;
+    }
+    .brand-mark { width: 46px; height: 46px; background: white; color: var(--brand); font-weight: 800; border: 1px solid #dbeafe; overflow: hidden; }
+    .brand-title { font-weight: 800; line-height: 1.1; }
+    .brand-subtitle { color: var(--muted); font-size: 12px; margin-top: 3px; }
+    .nav { overflow: auto; padding: 14px 12px 18px; }
+    .nav-group { margin-bottom: 18px; }
+    .nav-label {
+      padding: 8px 10px;
+      color: #94a3b8;
+      font-size: 11px;
+      font-weight: 800;
+      letter-spacing: .06em;
+      text-transform: uppercase;
+    }
+    .nav button {
+      width: 100%;
+      height: 40px;
+      border: 0;
+      background: transparent;
+      border-radius: 7px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 0 10px;
+      color: #475569;
+      font-size: 14px;
+      font-weight: 650;
+      text-align: left;
+    }
+    .nav button:hover { background: #f8fafc; color: var(--text); }
+    .nav button.active { background: var(--brand-soft); color: var(--brand-dark); }
+    .nav-icon {
+      width: 24px;
+      height: 24px;
+      background: #f1f5f9;
+      color: #64748b;
+      font-size: 11px;
+      font-weight: 800;
+    }
+    .nav button.active .nav-icon { background: #dbeafe; color: var(--brand-dark); }
+    .user-box { border-top: 1px solid #eef2f7; padding: 14px; }
+    .user-card { display: flex; align-items: center; gap: 10px; background: #f8fafc; border-radius: 8px; padding: 10px; }
+    .avatar { width: 38px; height: 38px; background: var(--brand); color: white; font-weight: 800; }
+    .main { min-width: 0; flex: 1; display: flex; flex-direction: column; }
+    .topbar {
+      height: 76px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 0 22px;
+      border-bottom: 1px solid var(--line);
+      background: rgba(255,255,255,.96);
+      position: sticky;
+      top: 0;
+      z-index: 5;
+    }
+    .menu-btn { display: none; }
+    .search { position: relative; flex: 1; max-width: 680px; }
+    .search input {
+      width: 100%;
+      height: 42px;
+      border: 1px solid #cbd5e1;
+      border-radius: 7px;
+      background: #f8fafc;
+      padding: 0 14px 0 38px;
+      outline: 0;
+      color: var(--text);
+    }
+    .search span { position: absolute; left: 13px; top: 11px; color: #94a3b8; }
+    .top-actions { display: flex; align-items: center; gap: 8px; margin-left: auto; }
+    .icon-btn, .secondary, .primary {
+      height: 40px;
+      border-radius: 7px;
+      border: 1px solid #cbd5e1;
+      background: white;
+      color: #334155;
+      font-weight: 700;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      padding: 0 14px;
+      box-shadow: 0 1px 2px rgba(15,23,42,.04);
+    }
+    .icon-btn { width: 40px; padding: 0; }
+    .primary { border-color: var(--brand); background: var(--brand); color: white; }
+    .primary:hover { background: var(--brand-dark); }
+    .secondary:hover, .icon-btn:hover { border-color: #93c5fd; color: var(--brand-dark); }
+    .content { padding: 24px; }
+    .page-header {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 16px;
+      margin-bottom: 20px;
+    }
+    .eyebrow { color: var(--brand-dark); font-size: 13px; font-weight: 800; margin-bottom: 4px; }
+    h1 { margin: 0; font-size: 26px; line-height: 1.2; }
+    .subtitle { color: var(--muted); margin-top: 6px; font-size: 14px; }
+    .grid { display: grid; gap: 16px; }
+    .stats { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+    .two { grid-template-columns: minmax(0, 1.25fr) minmax(320px, .75fr); }
+    .three { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    .four { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+    .five { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      box-shadow: 0 1px 2px rgba(15,23,42,.05);
+      overflow: hidden;
+    }
+    .card.pad { padding: 18px; }
+    .card-head {
+      min-height: 50px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 18px;
+      border-bottom: 1px solid #eef2f7;
+      font-size: 14px;
+      font-weight: 800;
+    }
+    .stat { padding: 18px; }
+    .stat-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+    .stat-label { color: #64748b; font-size: 11px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; }
+    .stat-value { margin-top: 8px; font-size: 26px; font-weight: 850; }
+    .stat-note { color: var(--muted); font-size: 13px; margin-top: 12px; }
+    .stat-badge { width: 42px; height: 42px; border-radius: 8px; display: grid; place-items: center; font-weight: 850; }
+    .soft-blue { background: #EAF7FB; color: #155D74; }
+    .soft-green { background: #F2F9DD; color: #6C8F13; }
+    .soft-amber { background: #fffbeb; color: #b45309; }
+    .soft-rose { background: #fff1f2; color: #be123c; }
+    .soft-cyan { background: #ecfeff; color: #0e7490; }
+    .table-wrap { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; min-width: 760px; font-size: 14px; }
+    th {
+      background: #f8fafc;
+      border-bottom: 1px solid var(--line);
+      color: #64748b;
+      font-size: 11px;
+      font-weight: 850;
+      letter-spacing: .05em;
+      text-transform: uppercase;
+      text-align: left;
+      padding: 13px 18px;
+    }
+    td { border-bottom: 1px solid #eef2f7; padding: 14px 18px; color: #475569; }
+    tr:hover td { background: #f8fbff; }
+    td strong { color: var(--text); }
+    .patient-cell { display: flex; align-items: center; gap: 10px; }
+    .mini-avatar { width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center; background: var(--brand-soft); color: var(--brand-dark); font-weight: 850; }
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      min-height: 24px;
+      border-radius: 5px;
+      padding: 3px 8px;
+      font-size: 12px;
+      font-weight: 800;
+      white-space: nowrap;
+      background: #f1f5f9;
+      color: #475569;
+    }
+    .badge.green { background: #ecfdf5; color: #047857; }
+    .badge.blue { background: #eff6ff; color: #1d4ed8; }
+    .badge.amber { background: #fffbeb; color: #b45309; }
+    .badge.rose { background: #fff1f2; color: #be123c; }
+    .badge.cyan { background: #ecfeff; color: #0e7490; }
+    .list { padding: 14px; display: grid; gap: 10px; }
+    .list-item { border: 1px solid var(--line); border-radius: 7px; padding: 12px; color: #475569; background: white; font-size: 14px; }
+    .chart { padding: 18px; height: 280px; display: grid; grid-template-columns: repeat(7, 1fr); gap: 12px; align-items: end; }
+    .bar { background: linear-gradient(180deg, var(--brand-light), var(--brand)); border-radius: 6px 6px 0 0; min-height: 26px; }
+    .bar-label { text-align: center; color: #64748b; font-size: 12px; font-weight: 750; margin-top: 8px; }
+    .risk-row { display: flex; justify-content: space-between; align-items: center; border: 1px solid var(--line); border-radius: 7px; padding: 12px; }
+    .schedule { min-width: 900px; display: grid; grid-template-columns: 84px repeat(5, 1fr); font-size: 13px; }
+    .schedule > div { border-right: 1px solid #eef2f7; border-bottom: 1px solid #eef2f7; min-height: 78px; padding: 10px; }
+    .schedule .head, .schedule .hour { background: #f8fafc; color: #64748b; font-weight: 800; min-height: auto; }
+    .appt { background: #eff6ff; border: 1px solid #bfdbfe; border-radius: 7px; padding: 9px; }
+    .appt strong { display: block; color: var(--text); margin-bottom: 3px; }
+    .profile { grid-template-columns: 320px minmax(0, 1fr); }
+    .center { text-align: center; }
+    .big-avatar { margin: 0 auto 14px; width: 82px; height: 82px; border-radius: 50%; background: var(--brand-soft); color: var(--brand-dark); display: grid; place-items: center; font-size: 24px; font-weight: 900; }
+    .big-avatar img { width: 100%; height: 100%; object-fit: cover; border-radius: 50%; }
+    .file-zone { border: 1px dashed #0d6efd; padding: 24px; text-align: center; color: #0d6efd; border-radius: 8px; cursor: pointer; background: #f8fbff; }
+    .suggestions { margin-top: 6px; border: 1px solid var(--border); border-radius: 8px; overflow: hidden; background: white; box-shadow: 0 12px 28px rgba(15, 23, 42, .12); }
+    .suggestions button { display: block; width: 100%; border: 0; border-bottom: 1px solid var(--line); background: white; padding: 10px 12px; text-align: left; cursor: pointer; }
+    .suggestions button:hover { background: var(--brand-soft); }
+    .notice { border-radius: 8px; padding: 10px 12px; font-size: 14px; font-weight: 750; }
+    .notice.warn { border: 1px solid #fde68a; background: #fffbeb; color: #92400e; }
+    .notice.ok { border: 1px solid #bbf7d0; background: #f0fdf4; color: #166534; }
+    .toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); z-index: 90; border-radius: 10px; background: #0f766e; color: white; padding: 12px 16px; box-shadow: 0 16px 35px rgba(15,23,42,.22); font-weight: 800; }
+    .info-row { display: flex; justify-content: space-between; gap: 12px; padding: 10px 0; border-bottom: 1px solid #eef2f7; font-size: 14px; }
+    .info-row span:first-child { color: #64748b; }
+    .info-row span:last-child { font-weight: 750; text-align: right; }
+    .video-room { min-height: 560px; background: #020617; color: white; display: flex; flex-direction: column; }
+    .video-main { flex: 1; background: #0f172a; display: grid; place-items: center; }
+    .video-avatar { width: 130px; height: 130px; border-radius: 50%; background: #1e293b; display: grid; place-items: center; color: #94a3b8; font-size: 42px; font-weight: 900; }
+    .bed-grid { grid-template-columns: repeat(5, minmax(180px, 1fr)); }
+    .bed-head { padding: 12px 14px; border-bottom: 1px solid #eef2f7; }
+    .bed-body { padding: 14px; color: #475569; font-size: 14px; display: grid; gap: 6px; }
+    .side-panel {
+      position: fixed;
+      inset: 0;
+      display: none;
+      justify-content: flex-end;
+      z-index: 30;
+      background: rgba(15,23,42,.35);
+    }
+    .side-panel.open { display: flex; }
+    .panel-box { width: min(520px, 100vw); background: white; min-height: 100%; display: flex; flex-direction: column; }
+    .panel-head { height: 64px; display: flex; align-items: center; justify-content: space-between; padding: 0 20px; border-bottom: 1px solid var(--line); }
+    .panel-body { padding: 20px; overflow: auto; display: grid; gap: 14px; }
+    .field { display: grid; gap: 6px; color: #334155; font-size: 14px; font-weight: 750; }
+    .field input, .field textarea, .field select {
+      width: 100%;
+      border: 1px solid #cbd5e1;
+      border-radius: 7px;
+      min-height: 40px;
+      padding: 9px 11px;
+      outline: 0;
+      color: var(--text);
+      background: white;
+    }
+    .field textarea { min-height: 115px; resize: vertical; }
+    .form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+    .settings-tabs {
+      display: flex;
+      gap: 8px;
+      overflow-x: auto;
+      padding: 12px;
+      border-bottom: 1px solid var(--line);
+    }
+    .settings-tab {
+      height: 38px;
+      border: 0;
+      border-radius: 7px;
+      background: transparent;
+      color: #475569;
+      padding: 0 12px;
+      font-size: 13px;
+      font-weight: 800;
+      white-space: nowrap;
+    }
+    .settings-tab.active { background: var(--brand); color: white; }
+    .toggle-list { display: grid; gap: 10px; }
+    .toggle-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      border: 1px solid #eef2f7;
+      border-radius: 8px;
+      padding: 11px 12px;
+      color: #334155;
+      font-weight: 750;
+    }
+    .toggle-row input { width: 18px; height: 18px; accent-color: var(--brand); }
+    .logo-preview {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      border: 1px dashed #bae6fd;
+      border-radius: 8px;
+      background: #f0f9ff;
+      padding: 12px;
+    }
+    .logo-preview img { width: 170px; max-width: 45%; height: auto; }
+    .login {
+      min-height: 100vh;
+      display: grid;
+      grid-template-columns: minmax(360px, 46%) minmax(0, 1fr);
+      background: var(--page);
+    }
+    .login-hero { background: linear-gradient(145deg, var(--brand-dark), var(--brand)); color: white; padding: 42px; display: flex; flex-direction: column; justify-content: space-between; }
+    .login-logo-card { width: min(420px, 100%); border-radius: 8px; background: white; padding: 14px 18px; box-shadow: 0 18px 45px rgba(15,23,42,.18); }
+    .login-logo-card img { display: block; width: 100%; height: auto; }
+    .login-card { align-self: center; justify-self: center; width: min(430px, calc(100vw - 32px)); }
+    .hidden { display: none !important; }
+    @media (max-width: 1180px) {
+      .stats, .four, .five, .bed-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .two, .profile { grid-template-columns: 1fr; }
+    }
+    @media (max-width: 860px) {
+      .app { display: block; }
+      .sidebar { position: fixed; left: -290px; z-index: 20; transition: left .2s ease; }
+      .sidebar.open { left: 0; }
+      .menu-btn { display: inline-flex; }
+      .top-actions .secondary { display: none; }
+      .content { padding: 16px; }
+      .stats, .three, .four, .five, .bed-grid { grid-template-columns: 1fr; }
+      .page-header { flex-direction: column; }
+      .login { grid-template-columns: 1fr; }
+      .login-hero { display: none; }
+      .form-grid { grid-template-columns: 1fr; }
+    }
+    .sidebar-overlay { position: fixed; inset: 0; background: rgba(15,23,42,.4); z-index: 19; display: none; cursor: pointer; }
+    .sidebar-overlay.active { display: block; }
+    .agent-btn { position: fixed; bottom: 24px; right: 24px; z-index: 40; width: 56px; height: 56px; border-radius: 50%; border: none; background: linear-gradient(135deg, var(--brand), var(--accent)); color: white; font-size: 24px; box-shadow: 0 8px 24px rgba(28,111,138,.35); cursor: pointer; transition: transform .2s, box-shadow .2s; }
+    .agent-btn:hover { transform: scale(1.1); box-shadow: 0 12px 32px rgba(28,111,138,.5); }
+    .agent-panel { position: fixed; bottom: 90px; right: 24px; z-index: 40; width: min(420px, calc(100vw - 48px)); max-height: 70vh; background: white; border-radius: 12px; box-shadow: 0 20px 60px rgba(15,23,42,.18); border: 1px solid var(--line); display: none; flex-direction: column; overflow: hidden; }
+    .agent-panel.open { display: flex; }
+    .agent-head { padding: 16px 18px; border-bottom: 1px solid var(--line); display: flex; align-items: center; justify-content: space-between; background: linear-gradient(135deg, var(--brand-soft), #f0fdf4); }
+    .agent-head h3 { margin: 0; font-size: 15px; }
+    .agent-body { padding: 14px; overflow-y: auto; display: grid; gap: 10px; }
+    .agent-suggestion { border: 1px solid #e2e8f0; border-radius: 8px; padding: 12px; cursor: pointer; transition: border-color .15s, background .15s; }
+    .agent-suggestion:hover { border-color: var(--brand-light); background: var(--brand-soft); }
+    .agent-suggestion strong { display: block; color: var(--text); margin-bottom: 4px; font-size: 13px; }
+    .agent-suggestion span { color: var(--muted); font-size: 12px; }
+    .search-results { position: absolute; top: 100%; left: 0; right: 0; z-index: 10; background: white; border: 1px solid var(--line); border-top: none; border-radius: 0 0 8px 8px; box-shadow: 0 12px 28px rgba(15,23,42,.12); max-height: 360px; overflow-y: auto; display: none; }
+    .search-results.active { display: block; }
+    .search-result { display: flex; align-items: center; gap: 10px; padding: 10px 14px; border-bottom: 1px solid #f1f5f9; cursor: pointer; font-size: 14px; color: #334155; }
+    .search-result:hover { background: var(--brand-soft); }
+    .search-result .sr-icon { width: 32px; height: 32px; border-radius: 6px; background: #f1f5f9; display: grid; place-items: center; font-size: 11px; font-weight: 800; color: var(--brand); flex-shrink: 0; }
+    .search-result .sr-label { font-weight: 700; }
+    .search-result .sr-sub { font-size: 12px; color: var(--muted); }
+    .module-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 12px; }
+    .module-card { border: 2px solid var(--line); border-radius: 10px; padding: 16px; text-align: center; cursor: pointer; transition: border-color .2s, background .2s, transform .15s; }
+    .module-card:hover { transform: translateY(-2px); }
+    .module-card.active { border-color: var(--brand); background: var(--brand-soft); }
+    .module-card .mc-icon { width: 48px; height: 48px; margin: 0 auto 10px; border-radius: 10px; display: grid; place-items: center; font-size: 18px; font-weight: 900; background: #f1f5f9; color: var(--brand); }
+    .module-card.active .mc-icon { background: var(--brand); color: white; }
+    .module-card .mc-name { font-weight: 800; font-size: 13px; margin-bottom: 4px; }
+    .module-card .mc-desc { font-size: 11px; color: var(--muted); }
+    @keyframes pulse { 0%,100% { box-shadow: 0 0 0 0 rgba(28,111,138,.4); } 50% { box-shadow: 0 0 0 12px rgba(28,111,138,0); } }
+    .pulse { animation: pulse 2s infinite; }
+  </style>
+</head>
+<body>
+  <div id="root"></div>
+  <div id="panel" class="side-panel"></div>
+  <div id="sidebarOverlay" class="sidebar-overlay" onclick="closeSidebar()"></div>
+  <button id="agentBtn" class="agent-btn pulse" onclick="toggleAgent()" title="Agente de mejora del sistema">🤖</button>
+  <div id="agentPanel" class="agent-panel"></div>
+
+  <script>
+    const defaultPatients = [
+      ["HC-000001", "Maria Rodriguez", "DNI 45881234", "12/05/1988", "Femenino", "+51 988 111 222", "WhatsApp", "Hoy"],
+      ["HC-000002", "Carlos Mendoza", "DNI 40112233", "03/11/1979", "Masculino", "+51 966 333 444", "Referido", "Ayer"],
+      ["HC-000003", "Lucia Fernandez", "DNI 71234567", "20/02/1996", "Femenino", "+51 944 555 666", "Google", "15/05/2026"]
+    ];
+    let patients = JSON.parse(localStorage.getItem("delmatPreviewPatients") || "null") || defaultPatients;
+
+    const doctors = [
+      ["1", "Dra. Valeria Rios", "Medicina interna"],
+      ["2", "Dr. Diego Paredes", "Traumatologia"],
+      ["3", "Dra. Paula Leon", "Pediatria"],
+      ["4", "Lic. Mateo Vargas", "Enfermeria"]
+    ];
+
+    let previewAppointments = JSON.parse(localStorage.getItem("delmatPreviewAppointments") || "null") || [
+      { patient: "Maria Rodriguez", doctor: "Dra. Valeria Rios", date: "2026-05-19", time: "09:00", type: "Presencial", status: "confirmada", reason: "Control" },
+      { patient: "Lucia Fernandez", doctor: "Dra. Paula Leon", date: "2026-05-21", time: "11:00", type: "Teleconsulta", status: "programada", reason: "Seguimiento" }
+    ];
+    let previewNotes = JSON.parse(localStorage.getItem("delmatPreviewNotes") || "null") || [];
+    let previewPhoto = localStorage.getItem("delmatPreviewPhoto") || "";
+    let clinicSection = localStorage.getItem("delmatPreviewClinicSection") || "clinic";
+    let cie10SearchMode = "code";
+    let enabledModules = JSON.parse(localStorage.getItem("delmatModules") || "null") || {dashboard:true,patients:true,schedule:true,consultations:true,imagingAi:true,telemedicine:true,billing:true,cash:true,products:true,crm:true,marketing:true,hospitalization:true,beds:true,reports:true,analytics:true,clinicalTemplates:true,terminology:true,aiRuntime:true,settings:true,users:true,support:true};
+    let agentVisible = false;
+    let clinicalTab = 1;
+
+    const products = [
+      ["CONS-MI-001", "Consulta medicina interna", "Servicio", "Sede Central", "No aplica", "S/ 150.00", "Activo"],
+      ["IMG-US-ABD", "Ecografia abdominal", "Procedimiento", "Sede Central", "No aplica", "S/ 220.00", "Activo"],
+      ["MED-PAR-500", "Paracetamol 500 mg", "Medicamento", "Farmacia", "250", "S/ 1.20", "Activo"],
+      ["LAB-HEM-001", "Hemograma completo", "Laboratorio", "Laboratorio", "No aplica", "S/ 45.00", "Activo"]
+    ];
+
+    const beds = [
+      ["201-A", "Habitacion 201", "Piso 2", "Medicina interna", "ocupada", "Carlos Mendoza"],
+      ["201-B", "Habitacion 201", "Piso 2", "Medicina interna", "libre", "Sin paciente"],
+      ["202-A", "Habitacion 202", "Piso 2", "Cirugia", "limpieza", "Sin paciente"],
+      ["203-A", "Habitacion 203", "Piso 2", "Observacion", "mantenimiento", "Sin paciente"],
+      ["301-A", "Habitacion 301", "Piso 3", "Pediatria", "reservada", "Lucia Fernandez"]
+    ];
+
+    const imagingStudies = [
+      ["IMG-0001", "Maria Rodriguez", "US", "Ecografia abdominal completa", "orthanc-study-001", "preinforme_ia_no_validado", "disponible"],
+      ["IMG-0002", "Carlos Mendoza", "CR", "Radiografia de torax PA", "orthanc-study-002", "sin_analisis", "pendiente"]
+    ];
+
+    const clinicalTemplates = [
+      ["medicina-general", "Medicina general", "Motivo, antecedentes, examen fisico, CIE-10, plan"],
+      ["urgencias", "Emergencia/urgencias", "Triaje, ABCDE, Glasgow, procedimiento, destino"],
+      ["pediatria", "Pediatria", "Peso/talla, vacunas, desarrollo, alimentacion"],
+      ["ginecologia", "Ginecologia", "FUR, MAC, examen ginecologico, ecografia"],
+      ["hospitalizacion", "Hospitalizacion", "Ingreso, evolucion diaria, balance, alta, epicrisis"]
+    ];
+
+    const terminologyRows = [
+      ["CIE-10", "J00", "Rinofaringitis aguda [resfriado comun]", "clinia/icd10-starter", "activo"],
+      ["CIE-10", "J02", "Faringitis aguda", "clinia/icd10-starter", "activo"],
+      ["CIE-10", "J02.9", "Faringitis aguda no especificada", "clinia/icd10", "activo"],
+      ["CIE-10", "J09", "Influenza debida a ciertos virus de la influenza identificados", "clinia/icd10-starter", "activo"],
+      ["CIE-10", "J10", "Influenza debida a otro virus de la influenza identificado", "clinia/icd10-starter", "activo"],
+      ["CIE-10", "J11", "Influenza debida a virus no identificado", "clinia/icd10-starter", "activo"],
+      ["CIE-10", "M60", "Miositis", "clinia/icd10-starter", "activo"],
+      ["CIE-10", "M62", "Otros trastornos de los musculos", "clinia/icd10-starter", "activo"],
+      ["CIE-10", "M62.4", "Contractura muscular", "clinia/icd10-starter", "activo"],
+      ["CIE-10", "M62.5", "Atrofia y desgaste muscular no clasificados en otra parte", "clinia/icd10-starter", "activo"],
+      ["CIE-10", "M62.6", "Distension muscular", "clinia/icd10-starter", "activo"],
+      ["CIE-10", "E11", "Diabetes mellitus tipo 2", "OpenEMR ICD-10", "activo"],
+      ["SNOMED-CT", "91936005", "Alergia a penicilina", "Snowstorm", "activo"],
+      ["RxNorm", "308182", "Amoxicilina 500 mg", "RxNav/OpenFDA", "activo"]
+    ];
+
+    const aiRuntimeRows = [
+      ["AI Gateway Docker", "FastAPI seguro", "http://ai_gateway:8010/analyze", "CPU / GPU opcional", "preparado"],
+      ["MedGemma local", "Python + PyTorch/Transformers", "localhost GPU", "NVIDIA recomendada", "validacion"],
+      ["Vertex AI Model Garden", "HTTPS escalable", "MEDGEMMA_ENDPOINT", "Cloud administrado", "produccion futura"],
+      ["Colab/Notebook", "Experimentos y fine tuning", "manual", "GPU notebook", "laboratorio"]
+    ];
+
+    const nav = [
+      ["Operacion", [["dashboard","Dashboard","DB"],["patients","Pacientes","PA"],["schedule","Agenda","AG"],["consultations","Consultas","CO"],["imagingAi","Imagenes + IA","IA"],["telemedicine","Telemedicina","TM"]]],
+      ["Gestion", [["billing","Facturacion","FA"],["cash","Caja","CA"],["products","Productos","PR"],["crm","CRM","CR"],["marketing","Marketing","MK"]]],
+      ["Clinica", [["hospitalization","Hospitalizacion","HO"],["beds","Camas","CM"],["reports","Reportes","RE"],["analytics","Analitica","AN"],["clinicalTemplates","Plantillas","PL"],["terminology","Terminologia + CDSS","DX"]]],
+      ["Sistema", [["aiRuntime","IA y sincronizacion","AI"],["settings","Configuracion","CF"],["users","Usuarios","US"],["support","Soporte","SO"]]]
+    ];
+
+    let activeView = "dashboard";
+    let selectedPatient = patients[0];
+    let settingsTab = "clinic";
+
+    function savePreviewState() {
+      localStorage.setItem("delmatPreviewPatients", JSON.stringify(patients));
+      localStorage.setItem("delmatPreviewAppointments", JSON.stringify(previewAppointments));
+      localStorage.setItem("delmatPreviewNotes", JSON.stringify(previewNotes));
+      if (previewPhoto) localStorage.setItem("delmatPreviewPhoto", previewPhoto);
+    }
+
+    function isoToDisplay(value) {
+      if (!value) return "";
+      const parts = value.split("-");
+      return parts.length === 3 ? `${parts[2]}/${parts[1]}/${parts[0]}` : value;
+    }
+
+    function displayToIso(value) {
+      if (!value) return "1990-01-01";
+      const parts = value.split("/");
+      return parts.length === 3 ? `${parts[2]}-${parts[1]}-${parts[0]}` : value;
+    }
+
+    const statusClass = (status) => {
+      const s = String(status).toLowerCase();
+      if (["activo","pagada","atendida","libre","resuelto","confirmada","disponible","aceptado","firmado","abierta","preparado","synced"].includes(s)) return "green";
+      if (["programada","reservada","teleconsulta"].includes(s)) return "blue";
+      if (["pendiente","en atencion","limpieza","media","contactado","borrador","preinforme_ia_no_validado","validacion","produccion futura","laboratorio"].includes(s)) return "amber";
+      if (["abierto","ocupada","alta","cancelada","descartado"].includes(s)) return "rose";
+      return "cyan";
+    };
+
+    const badge = (text) => `<span class="badge ${statusClass(text)}">${text}</span>`;
+    const initials = (name) => name.split(" ").map(p => p[0]).join("").slice(0,2).toUpperCase();
+    const money = (label, value, note, tone, code) => `
+      <section class="card stat">
+        <div class="stat-top">
+          <div><div class="stat-label">${label}</div><div class="stat-value">${value}</div></div>
+          <div class="stat-badge ${tone}">${code}</div>
+        </div>
+        <div class="stat-note">${note}</div>
+      </section>`;
+
+    function shell() {
+      return `
+        <div class="app">
+          <aside id="sidebar" class="sidebar">
+            <div class="brand">
+              <img class="brand-logo" src="assets/logo-delmat-horizontal.png" alt="Clinica DelMat" onerror="this.style.display='none';this.parentElement.innerHTML='<span class=brand-title>Clínica DelMat</span>'">
+            </div>
+            <nav class="nav">
+              ${nav.map(group => `
+                <div class="nav-group">
+                  <div class="nav-label">${group[0]}</div>
+                  ${group[1].filter(item => enabledModules[item[0]] !== false).map(item => `
+                    <button data-view="${item[0]}" class="${activeView === item[0] ? "active" : ""}">
+                      <span class="nav-icon">${item[2]}</span><span>${item[1]}</span>
+                    </button>`).join("")}
+                </div>`).join("")}
+            </nav>
+            <div class="user-box">
+              <div class="user-card"><div class="avatar">VR</div><div><strong>Dra. Valeria Rios</strong><div class="brand-subtitle">Medicina interna</div></div></div>
+            </div>
+          </aside>
+          <main class="main">
+            <header class="topbar">
+              <button class="icon-btn menu-btn" id="menuBtn">MN</button>
+              <div class="search"><span>🔍</span><input id="globalSearch" placeholder="Buscar pacientes, citas, documentos o facturas" oninput="globalSearch(this.value)" onfocus="if(this.value)globalSearch(this.value)" onblur="setTimeout(closeSearchResults,200)"><div id="searchResults" class="search-results"></div></div>
+              <div class="top-actions">
+                <button class="secondary" onclick="showBranchSelector()">📍 Sede Central</button>
+                <button class="icon-btn" onclick="openPanel('note')">NT</button>
+                <button class="icon-btn" onclick="staticNotice('No hay alertas pendientes en esta maqueta estatica.')">AV</button>
+              </div>
+            </header>
+            <section class="content">${renderView()}</section>
+          </main>
+        </div>`;
+    }
+
+    function header(title, subtitle, action = "") {
+      return `<div class="page-header"><div><div class="eyebrow">Clinica DelMat</div><h1>${title}</h1><div class="subtitle">${subtitle}</div></div><div>${action}</div></div>`;
+    }
+
+    function tableCard(title, headers, rows) {
+      const states = ["activo", "pagada", "pendiente", "abierto", "en proceso", "resuelto", "media", "alta", "admitido", "preparado", "validacion", "produccion futura", "laboratorio", "synced"];
+      const cell = (c, i) => {
+        const value = String(c);
+        if (i === 0 && !value.startsWith("<")) return `<strong>${value}</strong>`;
+        return states.includes(value.toLowerCase()) ? badge(value) : value;
+      };
+      return `<section class="card"><div class="card-head">${title}</div><div class="table-wrap"><table><thead><tr>${headers.map(h => `<th>${h}</th>`).join("")}</tr></thead><tbody>${rows.map(row => `<tr>${row.map((c, i) => `<td>${cell(c, i)}</td>`).join("")}</tr>`).join("")}</tbody></table></div></section>`;
+    }
+
+    function listCard(title, rows) {
+      return `<section class="card"><div class="card-head">${title}</div><div class="list">${rows.map(r => `<div class="list-item">${r}</div>`).join("")}</div></section>`;
+    }
+
+    function renderView() {
+      const actions = `<button class="primary" onclick="openPanel('appointment')">+ Nueva cita</button>`;
+      if (activeView === "dashboard") return dashboard();
+      if (activeView === "patients") return patientsView();
+      if (activeView === "patientProfile") return patientProfile();
+      if (activeView === "clinical") return clinicalRecord();
+      if (activeView === "schedule") return schedule();
+      if (activeView === "consultations") return consultations();
+      if (activeView === "imagingAi") return imagingAi();
+      if (activeView === "telemedicine") return telemedicine();
+      if (activeView === "billing") return billing();
+      if (activeView === "cash") return cash();
+      if (activeView === "products") return productsView();
+      if (activeView === "crm") return crm();
+      if (activeView === "marketing") return marketing();
+      if (activeView === "hospitalization") return hospitalization();
+      if (activeView === "beds") return bedsView();
+      if (activeView === "reports") return reports();
+      if (activeView === "analytics") return analytics();
+      if (activeView === "clinicalTemplates") return templates();
+      if (activeView === "terminology") return terminology();
+      if (activeView === "aiRuntime") return aiRuntime();
+      if (activeView === "settings") return settings();
+      if (activeView === "users") return users();
+      if (activeView === "support") return support();
+      return header("Modulo", "Pantalla en preparacion.", actions);
+    }
+
+    function dashboard() {
+      return `
+        ${header("Dashboard general", "Resumen clinico, financiero y operativo.", `<button class="primary" onclick="openPanel('appointment')">+ Nueva cita</button>`)}
+        <div class="grid stats">
+          ${money("Pacientes activos","3,482","+12% en 30 dias","soft-blue","PA")}
+          ${money("Consultas del mes","642","88% concluidas","soft-green","HC")}
+          ${money("Ingresos del mes","S/ 84,920","S/ 12,400 por cobrar","soft-amber","S/")}
+          ${money("Ocupacion camas","42%","3 camas requieren atencion","soft-rose","CM")}
+        </div>
+        <div class="grid two" style="margin-top:16px">
+          <section class="card"><div class="card-head">Consultas por dia ${badge("Mayo 2026")}</div><div class="chart">${[52,76,63,90,74,48,38].map((v,i)=>`<div><div class="bar" style="height:${v*2}px"></div><div class="bar-label">${["L","M","M","J","V","S","D"][i]}</div></div>`).join("")}</div></section>
+          <section class="card"><div class="card-head">Riesgos operativos</div><div class="list">
+            ${["No-show rate: 8.4%","Tickets abiertos: 4","Inventario bajo: 2 items","Auditoria clinica: 18 cambios"].map(x=>`<div class="risk-row"><span>${x.split(":")[0]}</span><strong>${x.split(":")[1]}</strong></div>`).join("")}
+          </div></section>
+        </div>`;
+    }
+
+    function patientsView() {
+      const rows = patients.map((p, i) => [`<div class="patient-cell"><div class="mini-avatar">${initials(p[1])}</div><div><strong>${p[1]}</strong><div class="subtitle">${p[0]}</div></div></div>`, p[3], p[4], `<span class="pill">${p[1].includes("Maria") ? "maria.rodriguez@example.com" : "paciente@delmat.local"}</span>`, p[5], `<div style="display:flex;gap:8px"><button class="icon-btn" title="Iniciar consulta" onclick="selectPatient(${i});go('clinical')">+</button><button class="icon-btn" title="Editar paciente" onclick="openPanel('patient', ${i})">✎</button><button class="icon-btn" title="Ver perfil" onclick="selectPatient(${i})">▣</button><button class="icon-btn" title="Borrar paciente" style="color:#ef4444;border-color:#fecaca" onclick="deletePreviewPatient(${i})">⌫</button></div>`]);
+      return `${header("Pacientes", "Directorio editable con busqueda por nombre, email, celular, documento o registro medico.", `<button class="primary" onclick="openPanel('patient')">+ Nuevo paciente</button>`)}
+      <section class="card"><div class="panel-body"><label class="field"><input placeholder="Buscar paciente por nombre, email, celular, DNI/CURP, registro medico"></label></div></section>
+      ${tableCard("Directorio de pacientes", ["Nombre(s)","Fecha de nacimiento","Sexo","Email","Telefono","Acciones"], rows)}`;
+    }
+
+    function patientProfile() {
+      return `
+        ${header("Perfil del paciente", `${selectedPatient[1]} - ${selectedPatient[0]}`, `<button class="primary" onclick="go('clinical')">Historia clinica</button>`)}
+        <div class="grid profile">
+          <section class="card pad center">
+            <div class="big-avatar">${initials(selectedPatient[1])}</div>
+            <h2>${selectedPatient[1]}</h2>
+            <div class="subtitle">${selectedPatient[0]}</div>
+            <div style="margin-top:18px;text-align:left">
+              ${["Documento|"+selectedPatient[2],"Nacimiento|"+selectedPatient[3],"Sexo|"+selectedPatient[4],"Telefono|"+selectedPatient[5],"Email|maria.rodriguez@example.com"].map(x=>{const [a,b]=x.split("|");return `<div class="info-row"><span>${a}</span><span>${b}</span></div>`}).join("")}
+            </div>
+          </section>
+          <div class="grid">
+            <div class="grid three">
+              ${money("Presion arterial","118/76","Registrado hoy","soft-blue","PA")}
+              ${money("IMC","25.5","Sobrepeso leve","soft-amber","IM")}
+              ${money("Saturacion","98%","Normal","soft-green","O2")}
+            </div>
+            <div class="grid two">
+              ${listCard("Problemas activos", ["R10.4 Dolor abdominal no especificado","E03.9 Hipotiroidismo","Z00.0 Control medico general"])}
+              ${listCard("Medicamentos activos", ["Levotiroxina 50 mcg cada manana","Paracetamol 500 mg condicional","Vitamina D 2000 UI diaria"])}
+              ${listCard("Antecedentes y vacunas", ["Influenza 2026 aplicada","Apendicectomia en 2010","Antecedente familiar: diabetes tipo 2"])}
+              ${listCard("Archivos", ["resultado_laboratorio.pdf","ecografia_abdominal_solicitud.pdf","consentimiento_informado.pdf"])}
+            </div>
+          </div>
+        </div>`;
+    }
+
+    function clinicalRecord() {
+      const vitals = [["Estatura","1.70","m"],["Peso","70.00","kg"],["Masa Corporal","24.22","kg/m2"],["Temperatura","37.00","C"],["Frecuencia Respiratoria","17","r/m"],["Sistolica","120","mmHg"],["Diastolica","80","mmHg"],["Frecuencia Cardiaca","80","bpm"],["Porcentaje de Grasa Corporal","20.00","%"],["Masa Muscular","15.00","kg"],["Perimetro Cefalico","36.00","cm"],["Saturacion de Oxigeno","98","%"]];
+      const patientNotes = previewNotes.filter(note => note.patient === selectedPatient[1]);
+      return `${header("Consulta e historia clinica", `${selectedPatient[1]} - flujo editable por secciones.`, `<button class="primary" onclick="savePreviewConsultation()">Terminar consulta</button>`)}
+      <section class="card"><div class="settings-tabs">${["Historial","Notas de Padecimiento","Exploracion Topografica","Examen Fisico","Diagnostico y Tratamiento","Cargos"].map((t,i)=>`<button class="settings-tab ${clinicalTab===i ? "active" : ""}" onclick="setClinicalTab(${i})">${t}</button>`).join("")}</div></section>
+      ${patientNotes.length ? `<section class="card" style="margin-top:16px"><div class="card-head">Evoluciones mini HCL / SOAP</div><div class="list">${patientNotes.map(note=>`<div class="list-item"><strong>${note.date} - ${note.type}</strong><div class="subtitle" style="white-space:pre-line">${note.content}</div></div>`).join("")}</div></section>` : ""}
+      <div class="grid two" style="margin-top:16px">
+        <section class="card"><div class="card-head">Signos vitales</div><div class="panel-body">${vitals.map(v=>`<div class="info-row"><span>${v[0]}</span><span><input style="width:90px;text-align:right" value="${v[1]}"> ${v[2]}</span></div>`).join("")}</div></section>
+        <div class="grid">
+          <section class="card"><div class="card-head">Notas de padecimiento</div><div class="panel-body"><label class="field">Motivo de consulta<input placeholder="gripa, dolor, control..."></label><label class="field">Enfermedad actual<textarea placeholder="Inicio, duracion, sintomas asociados, tratamientos previos"></textarea></label><label class="field">Nutricion<textarea placeholder="Dieta, hidratacion, apetito y habitos"></textarea></label></div></section>
+          <section class="card"><div class="card-head">Resultados y formularios</div><div class="panel-body"><label class="file-zone" for="clinicalFiles">Haz click para adjuntar archivos</label><input id="clinicalFiles" type="file" multiple style="display:none" onchange="previewClinicalFiles(this)"><div id="clinicalFileList" class="subtitle" style="margin-top:10px">Sin archivos seleccionados</div></div></section>
+        </div>
+      </div>
+      <section class="card" style="margin-top:16px"><div class="card-head">Exploracion topografica</div><div class="panel-body"><label class="field">Region / sistema<select><option>Busque o seleccione una region</option><option>Abdomen</option><option>Torax</option><option>Piel</option></select></label><div class="form-grid"><div style="height:260px;border:1px solid #dbeafe;display:grid;place-items:center">Silueta anterior</div><div style="height:260px;border:1px solid #dbeafe;display:grid;place-items:center">Silueta posterior</div></div><label class="field">Hallazgos<textarea placeholder="Dolor, lesion, irradiacion, edema, cicatriz..."></textarea></label></div></section>
+      <section class="card" style="margin-top:16px"><div class="card-head">Examen fisico</div><div class="panel-body"><label class="field">Subsistemas<select><option>Busque o seleccione una opcion</option><option>General</option><option>Cardiovascular</option><option>Respiratorio</option><option>Abdomen</option><option>Neurologico</option></select></label><label class="field">Hallazgos<textarea placeholder="Hallazgos positivos y negativos relevantes"></textarea></label></div></section>
+      <section class="card" style="margin-top:16px"><div class="card-head">Diagnostico y tratamiento</div><div class="panel-body"><label class="field">Diagnosticos CIE-10<div class="settings-tabs" style="margin:8px 0"><button id="cieTabCode" class="settings-tab active" onclick="setCie10Mode('code')">Por codigo</button><button id="cieTabDx" class="settings-tab" onclick="setCie10Mode('diagnosis')">Por diagnostico</button></div><input id="cie10Search" placeholder="Ej.: M62.4, M624, J09" oninput="renderCie10Suggestions(this.value)"></label><div id="cie10Suggestions"></div><div id="cie10Selected" class="notice warn">Debe seleccionar un diagnostico CIE-10 antes de guardar.</div><label class="field">Sustento clinico<textarea id="dxDescription" placeholder="Impresion clinica, diferenciales y sustento del diagnostico seleccionado"></textarea></label><div class="form-grid"><label class="field">Solicitudes de laboratorio e imagenes<input placeholder="Estudios de laboratorio e imagenologia"></label><label class="field">Procedimientos<input placeholder="Procedimientos"></label></div><label class="field">Receta de medicamentos<input placeholder="Medicamentos"></label><label class="field">Instrucciones medicas<textarea placeholder="Empieza a escribir..."></textarea></label><label class="field">Plan de tratamiento<textarea placeholder="Empieza a escribir..."></textarea></label><button class="primary" onclick="savePreviewConsultation()">Guardar consulta</button></div></section>`;
+    }
+
+    function schedule() {
+      const cells = [];
+      ["08:00","09:00","10:00","11:00","12:00","13:00"].forEach((hour, r) => {
+        cells.push(`<div class="hour">${hour}</div>`);
+        for (let d = 0; d < 5; d++) {
+          const appt = previewAppointments.find(item => item.time === hour && dayIndexFromDate(item.date) === d);
+          cells.push(`<div>${appt ? `<div class="appt"><strong>${appt.patient}</strong><span>${appt.doctor}</span><br>${badge(appt.status)}</div>` : ""}</div>`);
+        }
+      });
+      return `${header("Agenda", "Vista semanal con citas presenciales, teleconsultas, estados y check-in.", `<div style="display:flex;gap:8px;flex-wrap:wrap"><button class="secondary" onclick="syncPreviewGoogle()">Sincronizar Google Calendar</button><button class="primary" onclick="openPanel('appointment')">+ Nueva cita</button></div>`)}
+      <div class="grid two"><section class="card table-wrap"><div class="schedule"><div class="head">Hora</div>${["Lun","Mar","Mie","Jue","Vie"].map(d=>`<div class="head">${d}</div>`).join("")}${cells.join("")}</div></section>${quickAppointment()}</div>
+      <div style="margin-top:16px">${tableCard("Citas generadas", ["Paciente","Medico","Fecha","Hora","Estado"], previewAppointments.map(item=>[item.patient,item.doctor,isoToDisplay(item.date),item.time,item.status]))}</div>`;
+    }
+
+    function quickAppointment() {
+      return `<section class="card"><div class="card-head">Nueva cita rapida</div><div class="panel-body">
+        <label class="field">Paciente<select id="quickPatient">${patients.map(p=>`<option>${p[1]}</option>`).join("")}</select></label>
+        <label class="field">Profesional<select id="quickDoctor">${doctors.map(d=>`<option>${d[1]}</option>`).join("")}</select></label>
+        <div class="form-grid"><label class="field">Fecha<input id="quickDate" type="date" value="${new Date().toISOString().slice(0,10)}"></label><label class="field">Hora<input id="quickTime" type="time" value="09:00"></label></div>
+        <label class="field">Tipo<select id="quickType"><option>Presencial</option><option>Teleconsulta</option><option>Domicilio</option></select></label>
+        <label class="field">Motivo<textarea id="quickReason" placeholder="Motivo de consulta"></textarea></label>
+        <button class="primary" onclick="saveQuickAppointment()">Generar cita</button>
+      </div></section>`;
+    }
+
+    function consultations() {
+      return `${header("Consultas", "Evoluciones, ordenes, recetas y estado de atencion.", `<button class="primary" onclick="openPanel('note')">+ Nueva evolucion</button>`)}
+      <div class="grid">${["Maria Rodriguez|Atendida|Dolor abdominal intermitente|Plan: ecografia abdominal y control","Carlos Mendoza|En atencion|Deshidratacion moderada|Plan: hidratacion EV y observacion","Lucia Fernandez|Programada|Seguimiento dermatologico|Teleconsulta a las 11:00"].map(x=>{const p=x.split("|");return `<section class="card pad"><div class="page-header" style="margin:0"><div><h3>${p[0]} ${badge(p[1])}</h3><div class="subtitle">${p[2]}<br>${p[3]}</div></div><button class="secondary" onclick="selectPatient(0);go('clinical')">Abrir</button></div></section>`}).join("")}</div>`;
+    }
+
+    function imagingAi() {
+      return `${header("Imagenes medicas + IA", "Orthanc/DICOM, visor clinico y preinforme MedGemma con revision humana obligatoria.", `<button class="secondary" onclick="syncOrthanc()">Sincronizar Orthanc</button>`)}
+      <div class="list-item" style="border-color:#fcd34d;background:#fffbeb;color:#92400e;margin-bottom:16px">Resultado preliminar generado por IA; requiere revision profesional. El sistema no firma informes ni reemplaza el criterio medico/radiologico.</div>
+      <section class="card" style="margin-bottom:16px"><div class="card-head">Carga manual garantizada</div><div class="panel-body">
+        <div class="form-grid"><label class="field">Paciente<select id="imagingPatient">${patients.map(p=>`<option>${p[1]}</option>`).join("")}</select></label><label class="field">Archivo medico<input id="imagingFile" type="file"></label></div>
+        <div class="subtitle">Acepta DICOM, JPG, PNG, PDF y TIFF. Si Orthanc aun no recibio el estudio, DelMat crea un StudyInstanceUID interno y lo deja pendiente de sincronizacion PACS.</div>
+        <button class="primary" onclick="uploadPreviewImage()">Subir imagen</button>
+      </div></section>
+      <div class="grid two">
+        ${tableCard("Estudios DICOM vinculados", ["Orden","Paciente","Modalidad","Descripcion","Orthanc","IA","Estado"], imagingStudies)}
+        <section class="card"><div class="card-head">Visor y preinforme</div><div class="panel-body">
+          <div style="min-height:260px;background:#020617;color:white;border-radius:8px;display:grid;place-items:center;text-align:center;padding:20px"><div><strong>Visor Orthanc / DICOMweb</strong><div class="subtitle" style="color:#cbd5e1">StudyInstanceUID vinculado a paciente, orden y consulta.</div></div></div>
+          <div class="list-item"><strong>Preinforme IA no validado</strong><div class="subtitle">Requiere MEDGEMMA_ENDPOINT o AI Gateway configurado; sin endpoint no se generan hallazgos ficticios.</div></div>
+          <div><button class="primary" onclick="analyzeWithAI()">Analizar con IA</button> <button class="secondary" onclick="reviewPreviewAi()">Aceptar borrador</button> <button class="secondary" onclick="window.print()">Imprimir informe</button></div>
+        </div></section>
+      </div>`;
+    }
+
+    function telemedicine() {
+      return `${header("Telemedicina", "Sala virtual, consentimiento, chat, adjuntos y nota vinculada.", "")}
+      <div class="grid two">
+        <section class="card video-room"><div class="card-head" style="color:white;border-color:#1e293b;background:#020617">Sala virtual - Lucia Fernandez ${badge("00:15:32")}</div><div class="video-main"><div class="video-avatar">LF</div></div><div style="height:72px;display:flex;align-items:center;justify-content:center;gap:10px"><button class="icon-btn" onclick="showToast('Video activado en preview')">📹</button><button class="icon-btn" onclick="showToast('Chat medico abierto en preview')">💬</button><button class="primary" style="background:#e11d48;border-color:#e11d48" onclick="showToast('Sesion de telemedicina finalizada')">Salir</button></div></section>
+        <div class="grid">${listCard("Chat medico-paciente", ["Paciente: Adjunte fotos de la lesion.","Medico: Revisadas. Continuamos con el plan."])}<section class="card"><div class="card-head">Nota vinculada</div><div class="panel-body"><textarea placeholder="Indicaciones postconsulta"></textarea><button class="primary" onclick="window.print()">Imprimir / PDF</button></div></section></div>
+      </div>`;
+    }
+
+    function billing() {
+      return `${header("Facturacion", "Boletas, facturas, deuda pendiente y comprobantes electronicos.", `<button class="primary" onclick="openPanel('invoice')">+ Nueva factura</button>`)}
+      <div class="grid three">${money("Ingresos hoy","S/ 2,450","18 comprobantes","soft-green","S/")}${money("Pendiente","S/ 12,400","7 facturas por cobrar","soft-amber","DE")}${money("Ticket promedio","S/ 184","+6% vs abril","soft-blue","TP")}</div>
+      <div style="margin-top:16px">${tableCard("Ultimos comprobantes", ["Numero","Paciente","Concepto","Total","Estado"], [["B001-000001","Maria Rodriguez","Consulta medicina interna","S/ 177.00","pagada"],["F001-000024","Carlos Mendoza","Hospitalizacion","S/ 1,280.00","pendiente"],["B001-000002","Lucia Fernandez","Teleconsulta","S/ 120.00","pagada"]])}</div>`;
+    }
+
+    function cash() {
+      return `${header("Caja y pagos", "Cobros, cierre de turno y ticketera ESC/POS preparada.", `<button class="primary" onclick="openPanel('payment')">Registrar pago</button>`)}
+      <div class="grid four">${money("Efectivo","S/ 680","8 pagos","soft-green","EF")}${money("Tarjeta","S/ 1,180","10 pagos","soft-blue","TJ")}${money("Transferencia","S/ 590","4 pagos","soft-cyan","TR")}${money("Pendiente","S/ 420","3 pacientes","soft-amber","PE")}</div>
+      <div class="grid two" style="margin-top:16px">
+        ${tableCard("Movimientos de caja", ["Hora","Paciente","Metodo","Monto","Referencia"], [["09:42","Maria Rodriguez","Tarjeta","S/ 177.00","POS-REF-001"],["10:10","Carlos Mendoza","Efectivo","S/ 80.00","REC-00021"],["11:05","Lucia Fernandez","Transferencia","S/ 120.00","BCP-9021"]])}
+        <section class="card"><div class="card-head">Turno y ticketera ESC/POS</div><div class="panel-body">
+          <div class="list-item"><strong>Sesion abierta - Sede Central</strong><div class="subtitle">Apertura S/ 300.00 · esperado S/ 477.00 · responsable Andrea Salazar</div></div>
+          <div class="list-item"><strong>Ticket TCK-000001</strong><div class="subtitle">Paciente Maria Rodriguez · Consulta medicina interna · QR placeholder DELMAT|TCK-000001|177.00</div></div>
+          <div><button class="secondary" onclick="printPreviewTicket()">Imprimir ticket</button> <button class="primary" onclick="closePreviewCashSession()">Cerrar turno</button></div>
+        </div></section>
+      </div>`;
+    }
+
+    function productsView() {
+      return `${header("Productos y servicios", "Precios, SKU, sucursal, inventario y estado activo.", `<button class="primary" onclick="openPanel('product')">+ Nuevo item</button>`)}
+      ${tableCard("Catalogo", ["SKU","Nombre","Categoria","Sucursal","Inventario","Precio","Estado"], products)}`;
+    }
+
+    function crm() {
+      const cols = [["Nuevo",["Sofia Herrera","Jorge Paz"]],["Contactado",["Camila Torres"]],["Agendado",["Rafael Nunez"]],["Recontactar",["Paola Medina"]]];
+      return `${header("CRM y leads", "Canales, embudo de conversion y seguimiento comercial.", `<button class="primary" onclick="openPanel('lead')">+ Nuevo lead</button>`)}
+      <div class="grid four">${cols.map(c=>`<section class="card"><div class="card-head">${c[0]} (${c[1].length})</div><div class="list">${c[1].map(n=>`<div class="list-item"><strong>${n}</strong><div class="subtitle">Canal: WhatsApp - Control preventivo</div></div>`).join("")}</div></section>`).join("")}</div>`;
+    }
+
+    function marketing() {
+      return `${header("Marketing y mensajes", "Segmentos, recordatorios, cumpleanos y campanas.", `<button class="primary" onclick="openPanel('campaign')">Nueva campana</button>`)}
+      <div class="grid two">${listCard("Segmentos activos", ["Pacientes inactivos 12 meses","Cumpleanos de mayo","Diagnostico E11 diabetes","Control postoperatorio"])}${tableCard("Mensajes", ["Campana","Canal","Audiencia","Estado","Respuesta"], [["Control anual preventivo","WhatsApp","124","programada","0%"],["Cumpleanos","Email","18","enviada","42%"],["No-show recuperacion","SMS","9","enviada","33%"]])}</div>`;
+    }
+
+    function hospitalization() {
+      return `${header("Hospitalizacion", "Admisiones, evolucion diaria, ordenes, enfermeria, alta y epicrisis.", `<button class="primary" onclick="openPanel('admission')">+ Nueva admision</button>`)}
+      <div class="grid four">${money("Admitidos","7","2 ingresos hoy","soft-blue","AD")}${money("Estancia media","2.8 dias","-0.4 vs abril","soft-green","EM")}${money("Ordenes activas","16","5 medicamentos","soft-amber","OR")}${money("Altas previstas","3","Proximas 24 horas","soft-cyan","AL")}</div>
+      <div style="margin-top:16px">${tableCard("Admisiones activas", ["Paciente","Servicio","Cama","Medico","Estado"], [["Carlos Mendoza","Medicina interna","201-A","Dra. Valeria Rios","admitido"],["Ana Torres","Cirugia","203-B","Dr. Diego Paredes","observacion"],["Luis Sanchez","Pediatria","301-A","Dra. Paula Leon","admitido"]])}</div>`;
+    }
+
+    function bedsView() {
+      return `${header("Camas y habitaciones", "Mapa de ocupacion por piso, servicio y estado de cama.", `<button class="secondary" onclick="exportBedReport()">Reporte ocupacion</button>`)}
+      <div class="grid bed-grid">${beds.map(b=>`<section class="card"><div class="bed-head"><strong>Cama ${b[0]}</strong> ${badge(b[4])}</div><div class="bed-body"><strong>${b[1]}</strong><span>${b[2]} - ${b[3]}</span><span>${b[5]}</span></div></section>`).join("")}</div>`;
+    }
+
+    function reports() {
+      return `${header("Reportes", "Descargas por periodo, sede, profesional, especialidad y servicio.", `<button class="primary" onclick="exportReport()">Exportar</button>`)}
+      <div class="grid three">${["Ingresos por profesional","Citas por estado","Diagnosticos frecuentes","Productividad por sede","Inventario valorizado","Auditoria clinica"].map(r=>`<section class="card pad" style="cursor:pointer" onclick="exportReport()"><strong>${r}</strong><div class="subtitle">CSV, Excel y PDF</div></section>`).join("")}</div>`;
+    }
+
+    function analytics() {
+      return `${header("Analitica avanzada", "Filtros clinicos y administrativos preparados para modelos predictivos.", `<button class="secondary" onclick="openPanel('filters')">Filtros</button>`)}
+      <div class="grid two">${chartCard("Diagnosticos frecuentes", [["R10.4",72],["E11",58],["I10",44],["J06",39],["M54",26]])}${chartCard("Retencion y conversion", [["Leads",92],["Agendados",64],["Atendidos",51],["Retenidos",38]])}</div>`;
+    }
+
+    function chartCard(title, data) {
+      const max = Math.max(...data.map(x=>x[1]));
+      return `<section class="card"><div class="card-head">${title}</div><div class="list">${data.map(x=>`<div><div class="risk-row"><span>${x[0]}</span><strong>${x[1]}</strong></div><div style="height:8px;background:#f1f5f9;border-radius:999px;margin-top:7px"><div style="height:8px;width:${x[1]/max*100}%;background:var(--brand);border-radius:999px"></div></div></div>`).join("")}</div></section>`;
+    }
+
+    function templates() {
+      return `${header("Plantillas clinicas", "Formatos configurables por especialidad con schema_json renderizable.", `<button class="primary" onclick="openPanel('templateEdit')">+ Nueva plantilla</button>`)}
+      <div class="grid three">${clinicalTemplates.map(t=>`<section class="card"><div class="card-head">${t[1]} ${badge("activo")}</div><div class="panel-body"><div class="subtitle">${t[0]}</div><div class="list-item"><strong>Secciones</strong><div class="subtitle">${t[2]}</div></div><button class="secondary" onclick="editTemplateSchema('${t[0]}')">Editar schema</button></div></section>`).join("")}</div>`;
+    }
+
+    function terminology() {
+      return `${header("Terminologia + CDSS", "CIE-10, SNOMED CT, RxNorm/OpenFDA y alertas antes de firmar recetas.", `<button class="secondary" onclick="searchTerminologyDemo()">Buscar faringitis</button>`)}
+      <div class="grid three">${money("CIE-10 activos",String(terminologyRows.filter(row => row[0] === "CIE-10").length),"autocompletado DX","soft-blue","DX")}${money("Medicamentos","3","RxNorm/OpenFDA","soft-cyan","RX")}${money("Alertas CDSS","1 alta","penicilina/amoxicilina","soft-rose","AL")}</div>
+      <div class="grid two" style="margin-top:16px">
+        ${tableCard("Catalogos sincronizados", ["Sistema","Codigo","Descripcion","Fuente","Estado"], terminologyRows)}
+        <section class="card"><div class="card-head">Prueba de seguridad</div><div class="panel-body">
+          <div class="list-item" style="border-color:#fecaca;background:#fff1f2;color:#9f1239"><strong>Alergia medicamentosa</strong><div class="subtitle">Maria Rodriguez registra alergia a penicilina. Al agregar amoxicilina, el sistema exige revision y justificacion.</div></div>
+          <div class="info-row"><span>Endpoint</span><span>/api/cdss/evaluate-prescription</span></div>
+          <div class="info-row"><span>Accion</span><span>warn_require_justification</span></div>
+          <button class="primary" onclick="validatePrescription()">Validar receta</button>
+        </div></section>
+      </div>`;
+    }
+
+    function aiRuntime() {
+      return `${header("IA, SSO y sincronizacion", "Programas y servicios para ejecutar IA medica sin exponer datos identificables.", `<button class="secondary" onclick="testAiGateway()">Probar AI Gateway</button>`)}
+      <div class="grid four">${money("AI Gateway","8010","FastAPI seguro","soft-green","AI")}${money("Keycloak","8080","OIDC/SSO","soft-blue","SS")}${money("Orthanc","8042","DICOM/PACS","soft-cyan","OR")}${money("SonarQube","9000","perfil QA","soft-amber","QA")}</div>
+      <div style="margin-top:16px">${tableCard("Runtimes IA disponibles", ["Nombre","Runtime","Endpoint","Hardware","Estado"], aiRuntimeRows)}</div>
+      <div class="grid two" style="margin-top:16px">${listCard("Google Calendar/Meet", ["Fuente de verdad: agenda interna DelMat","Titulo seguro: Cita medica / Teleconsulta","Meet se genera solo para teleconsulta","Webhook externo queda pendiente de credenciales"])}${listCard("QA continuo", ["PyTest backend y microservicio IA","Cypress/Playwright para cada boton critico","SonarQube para vulnerabilidades","Sentry para errores de produccion"])}</div>`;
+    }
+
+    function toggleRow(label, checked = true) {
+      return `<label class="toggle-row"><span>${label}</span><input type="checkbox" ${checked ? "checked" : ""}></label>`;
+    }
+
+    function settings() {
+      const tabs = [["clinic","Clinica"],["staff","Personal y permisos"],["clinical","HCE"],["agenda","Agenda"],["billing","Facturacion"],["integrations","Integraciones"],["modules","Modulos"]];
+      const tabBar = `<section class="card"><div class="settings-tabs">${tabs.map(tab => `<button class="settings-tab ${settingsTab === tab[0] ? "active" : ""}" onclick="setSettingsTab('${tab[0]}')">${tab[1]}</button>`).join("")}</div></section>`;
+      let body = "";
+      if (settingsTab === "clinic") body = `
+        <div class="grid two">
+          <section class="card"><div class="card-head">Configuracion de la clinica</div><div class="panel-body">
+            ${["Mi clinica","Sedes y consultorios","Cargos","Usuarios","Horario de trabajo","Reserva de citas en linea","Etiquetas","Plantillas medicas"].map(item=>`<button class="list-item" style="width:100%;cursor:pointer" onclick="setClinicSectionPreview('${item}')"><strong>${item}</strong><span>›</span></button>`).join("")}
+          </div></section>
+          <section class="card"><div class="card-head">${clinicSection} editable</div><div class="panel-body">
+            <div class="logo-preview"><img src="assets/logo-delmat-horizontal.png" alt="Logo DelMat"><div><strong>Logo con preview</strong><div class="subtitle">Se usara en membretes, recetas, certificados y portal del paciente.</div><input type="file"></div></div>
+            <div class="form-grid"><label class="field">Nombre de la clinica<input value="Clinica DelMat"></label><label class="field">RUC / ID fiscal<input value="20600000000"></label><label class="field">Razon social<input value="Clinica DelMat SAC"></label><label class="field">Telefono<input value="+51 988 111 222"></label><label class="field">Email<input value="contacto@clinicadelmat.pe"></label><label class="field">Sitio web<input value="https://clinicadelmat.pe"></label></div>
+            <label class="field">Direccion<input value="Av. Salud 123, Lima"></label>
+          </div></section>
+        </div>
+        <div style="margin-top:16px">${tableCard("Sedes y horarios editables", ["Sede","Direccion","Horario","Estado"], [["Sede Central","Av. Salud 123","Lun-Vie 08:00-18:00","activo"],["Sede Norte","Los Olivos","Sab 08:00-13:00","activo"]])}</div>`;
+      if (settingsTab === "staff") body = `
+        <div class="grid two">
+          <section class="card"><div class="card-head">Roles y permisos editables</div><div class="panel-body">
+            ${["Administrador","Medico","Enfermeria","Recepcionista"].map(role=>`<div class="list-item"><strong><input value="${role}"></strong><div class="toggle-list">${toggleRow("Lectura")}${toggleRow("Edicion")}${toggleRow("Eliminacion auditable", role==="Administrador")}${toggleRow("Pacientes")}${toggleRow("HCE")}${toggleRow("Agenda")}${toggleRow("Caja", role!=="Medico")}</div></div>`).join("")}
+            <button class="secondary" onclick="addStaffRole()">Agregar rol</button>
+          </div></section>
+          <section class="card"><div class="card-head">Disponibilidad profesional</div><div class="panel-body">
+            <div class="form-grid"><label class="field">Especialista<input value="Dra. Valeria Rios"></label><label class="field">Duracion consulta (min)<input type="number" value="30"></label><label class="field">Turno<input value="Manana y tarde"></label><label class="field">Vacaciones<input value="2026-06-10 a 2026-06-16"></label></div>
+            <div class="toggle-list">${toggleRow("Requiere 2FA para administradores")}${toggleRow("Auditar cambios de permisos")}${toggleRow("Bloquear eliminacion definitiva de HCE")}</div>
+          </div></section>
+        </div>`;
+      if (settingsTab === "clinical") body = `
+        <div class="grid two">
+          <section class="card"><div class="card-head">Plantillas HCE editables</div><div class="panel-body">
+            <label class="field">Anamnesis<textarea>Motivo de consulta, enfermedad actual, antecedentes, revision por sistemas.</textarea></label>
+            <label class="field">Evolucion SOAP<textarea>Subjetivo, objetivo, analisis, plan, receta, ordenes, adjuntos y firma.</textarea></label>
+            <label class="field">Receta medica<textarea>Medicamento, dosis, frecuencia, duracion, indicaciones y advertencias.</textarea></label>
+          </div></section>
+          <section class="card"><div class="card-head">Catalogos y especialidades</div><div class="panel-body">
+            <div class="toggle-list">${toggleRow("CIE-10 diagnosticos")}${toggleRow("CUPS procedimientos")}${toggleRow("Vademecum medicamentos")}${toggleRow("Pediatria")}${toggleRow("Cardiologia")}${toggleRow("Ginecologia")}${toggleRow("Odontologia", false)}</div>
+          </div></section>
+        </div>`;
+      if (settingsTab === "agenda") body = `
+        <div class="grid two">
+          ${tableCard("Tipos de cita", ["Tipo","Duracion","Precio","Meet"], [["Presencial","30 min","S/ 150.00","No"],["Telemedicina","30 min","S/ 120.00","Si"],["Domicilio","60 min","S/ 250.00","No"]])}
+          <section class="card"><div class="card-head">Recordatorios y Google Calendar</div><div class="panel-body">
+            <div class="toggle-list">${toggleRow("Recordatorio SMS")}${toggleRow("Recordatorio email")}${toggleRow("WhatsApp Business")}${toggleRow("Crear Google Meet en teleconsultas")}</div>
+            <div class="form-grid"><label class="field">Calendar ID<input value="primary"></label><label class="field">Minutos antes<input type="number" value="1440"></label><label class="field">Client ID<input placeholder="Ingresar Client ID OAuth"></label><label class="field">Client Secret<input type="password" placeholder="********"></label></div>
+            <label class="field">Redirect URI<input value="https://attempt-vii-perception-forward.trycloudflare.com/api/settings/google-calendar/oauth/callback"></label>
+            <div><button class="primary" onclick="authorizePreviewGoogle()">Autorizar Google</button> <button class="secondary" onclick="testPreviewGoogleSync()">Probar sync</button></div>
+          </div></section>
+          <section class="card"><div class="card-head">Reserva de citas en linea</div><div class="panel-body">
+            <label class="field">Enlace general de reserva<input value="https://attempt-vii-perception-forward.trycloudflare.com/patient/book"></label>
+            <label class="field">Cuenta del paciente<input value="https://attempt-vii-perception-forward.trycloudflare.com/patient/account"></label>
+            <div class="toggle-list">${toggleRow("Visitas en persona")}${toggleRow("Consultas en linea", false)}${toggleRow("Devolucion de llamada", false)}${toggleRow("Hacer una pregunta", false)}${toggleRow("Solicitud de documentos", false)}</div>
+            <div class="toggle-list">${toggleRow("Confirmacion por Email")}${toggleRow("Dato obligatorio: nombre")}${toggleRow("Dato obligatorio: telefono")}${toggleRow("Dato obligatorio: email", false)}</div>
+          </div></section>
+        </div>`;
+      if (settingsTab === "billing") body = `
+        <div class="grid two">
+          ${tableCard("Planes de salud", ["Aseguradora","Deducible","Copago","Estado"], [["Privado","S/ 0","0%","activo"],["Rimac","S/ 30","20%","activo"],["Pacifico","S/ 50","15%","activo"]])}
+          <section class="card"><div class="card-head">Comprobantes e impuestos</div><div class="panel-body">
+            <div class="form-grid"><label class="field">IGV (%)<input type="number" value="18"></label><label class="field">Boleta<input value="B001"></label><label class="field">Factura<input value="F001"></label><label class="field">Tarifa consulta<input value="150.00"></label></div>
+            <div class="toggle-list">${toggleRow("Facturacion electronica activa", false)}${toggleRow("Cobro parcial y deuda pendiente")}${toggleRow("Caja exige cierre de turno")}</div>
+          </div></section>
+        </div>`;
+      if (settingsTab === "integrations") body = `
+        <div class="grid two">
+          <section class="card"><div class="card-head">API y tunel Cloudflare</div><div class="panel-body">
+            <label class="field">URL base del API<input value="https://attempt-vii-perception-forward.trycloudflare.com"></label>
+            <div class="subtitle">Editable porque Cloudflare Tunnel puede cambiar al reiniciar el tunel. El frontend usa esta URL y luego VITE_API_URL como respaldo.</div>
+            <button class="secondary" onclick="testPreviewHealth()">Probar /health</button>
+          </div></section>
+          <section class="card"><div class="card-head">Modulos e integraciones</div><div class="panel-body">
+            <div class="toggle-list">${toggleRow("Google Calendar / Meet")}${toggleRow("OpenEMR / OpenMRS")}${toggleRow("Orthanc PACS/RIS")}${toggleRow("FHIR R4")}${toggleRow("WhatsApp Business")}${toggleRow("SMTP email")}${toggleRow("Ticketera ESC/POS")}${toggleRow("Pasarela de pago", false)}</div>
+          </div></section>
+        </div>`;
+      if (settingsTab === "modules") body = `
+        <section class="card" style="margin-bottom:16px"><div class="card-head">Modulos del sistema</div><div class="panel-body"><div class="subtitle">Active o desactive modulos segun las necesidades de su clinica. Los modulos desactivados se ocultan del menu lateral.</div></div></section>
+        <div class="module-grid">
+          ${Object.entries({dashboard:["DB","Dashboard","Panel principal con KPIs"],patients:["PA","Pacientes","Directorio y perfiles"],schedule:["AG","Agenda","Citas y calendario"],consultations:["CO","Consultas","Historia clinica y SOAP"],imagingAi:["IA","Imagenes + IA","DICOM y MedGemma"],telemedicine:["TM","Telemedicina","Videollamada y chat"],billing:["FA","Facturacion","Comprobantes y deuda"],cash:["CA","Caja","Cobros y cierre"],products:["PR","Productos","Catalogo y precios"],crm:["CR","CRM","Leads y conversion"],marketing:["MK","Marketing","Campanas y mensajes"],hospitalization:["HO","Hospitalizacion","Admision y alta"],beds:["CM","Camas","Mapa de ocupacion"],reports:["RE","Reportes","Descargas CSV y PDF"],analytics:["AN","Analitica","Graficos y filtros"],clinicalTemplates:["PL","Plantillas","Formatos por especialidad"],terminology:["DX","Terminologia","CIE-10 y CDSS"],aiRuntime:["AI","IA Runtime","Gateway y modelos"],users:["US","Usuarios","RBAC y permisos"],support:["SO","Soporte","Tickets y KB"]}).map(([key,[icon,name,desc]])=>`
+            <div class="module-card ${enabledModules[key]!==false?'active':''}" onclick="toggleModule('${key}')">
+              <div class="mc-icon">${icon}</div>
+              <div class="mc-name">${name}</div>
+              <div class="mc-desc">${desc}</div>
+            </div>`).join('')}
+        </div>`;
+      return `${header("Configuracion avanzada", "Identidad DelMat, permisos, HCE, agenda, facturacion e integraciones sincronizadas.", `<button class="primary" onclick="savePreviewSettings()">Guardar cambios</button>`)}
+      ${tabBar}<div style="margin-top:16px">${body}</div>`;
+    }
+
+    function users() {
+      return `${header("Usuarios y permisos", "RBAC granular por organizacion, sede, rol y modulo. La operacion real usa React + FastAPI.", `<button class="primary" onclick="openPanel('user')">Nuevo usuario</button>`)}
+      <div class="grid two">
+        ${tableCard("Equipo y estado", ["Usuario","Roles reales","Sede","2FA","Estado"], [["Dra. Valeria Rios","Medico, Administrador clinico","Sede Central","Activo","Activo"],["Lic. Mateo Vargas","Enfermeria","Sede Central","Opcional","Activo"],["Andrea Salazar","Recepcion, Caja","Sede Central","Opcional","Activo"]])}
+        <section class="card"><div class="card-head">Crear o editar usuario</div><div class="panel-body">
+          <div class="form-grid"><label class="field">Nombre completo<input value="Nuevo usuario"></label><label class="field">Correo<input value="usuario@delmat.local"></label><label class="field">Sede<select><option>Sede Central</option><option>Sede Norte</option></select></label><label class="field">Rol visible<input value="Medico"></label><label class="field">Especialidad<input value="Medicina general"></label><label class="field">Telefono<input value="+51 900 111 222"></label></div>
+          <div class="toggle-list">${toggleRow("Usuario activo")}${toggleRow("2FA activo", false)}${toggleRow("Rol Medico")}${toggleRow("Rol Administrador", false)}${toggleRow("Rol Recepcion", false)}</div>
+          <button class="secondary" onclick="savePreviewUser()">Guardar usuario</button>
+        </div></section>
+      </div>
+      <div style="margin-top:16px">${tableCard("RBAC real", ["Modulo","Permisos configurables"], [["Pacientes","read, write, delete"],["HCE","read, write, sign, audit"],["Agenda","read, write, reschedule"],["Facturacion","read, write, close_cash"],["Configuracion","read, write, manage_rbac"]])}</div>`;
+    }
+
+    function support() {
+      return `${header("Soporte y tickets", "Mesa de ayuda interna, base de conocimiento y comentarios.", `<button class="primary" onclick="openPanel('ticket')">Nuevo ticket</button>`)}
+      <div class="grid two">${tableCard("Tickets", ["Asunto","Modulo","Prioridad","Estado","Asignado"], [["Validar integracion con Google Calendar","agenda","media","abierto","Soporte"],["Error al emitir factura electronica","facturacion","alta","en proceso","TI"],["Consulta de permisos para enfermeria","permisos","baja","resuelto","Admin"]])}${listCard("Base de conocimiento", ["Manual de agenda","Guia de historia clinica","Facturacion y cierre de caja","Teleconsulta y consentimiento"])}</div>`;
+    }
+
+    function login() {
+      document.getElementById("root").innerHTML = `
+        <main class="login">
+          <section class="login-hero">
+            <div class="login-logo-card"><img src="assets/logo-delmat-horizontal.png" alt="Clinica DelMat" onerror="this.style.display='none';this.parentElement.innerHTML='<h2>Clínica DelMat</h2>'"></div>
+            <div><div class="eyebrow" style="color:#dbeafe">EMR + gestion clinica</div><h1 style="font-size:40px">Operacion medica completa para clinicas modernas.</h1><p style="color:#dbeafe;line-height:1.7">Historia clinica, agenda, caja, CRM, telemedicina, hospitalizacion, analitica e integraciones en una sola base modular.</p></div>
+            <div style="color:#dbeafe">Credenciales iniciales: doctor@delmat.local / Demo2026!</div>
+          </section>
+          <section class="login-card card pad">
+            <h1>Iniciar sesion</h1>
+            <p class="subtitle">Acceso seguro para equipos medicos y administrativos.</p>
+            <div class="panel-body" style="padding-left:0;padding-right:0">
+              <label class="field">Correo<input value="doctor@delmat.local"></label>
+              <label class="field">Contrasena<input type="password" value="Demo2026!"></label>
+              <button class="primary" onclick="render()">Entrar</button>
+            </div>
+          </section>
+        </main>`;
+    }
+
+    function render() {
+      document.getElementById("root").innerHTML = shell();
+      document.querySelectorAll("[data-view]").forEach(btn => btn.addEventListener("click", () => go(btn.dataset.view)));
+      const menu = document.getElementById("menuBtn");
+      if (menu) menu.addEventListener("click", () => { document.getElementById("sidebar").classList.toggle("open"); document.getElementById("sidebarOverlay").classList.toggle("active"); });
+      if (agentVisible) renderAgentPanel();
+    }
+
+    function go(view) { activeView = view; render(); closeSidebar(); }
+    function selectPatient(index) { selectedPatient = patients[index]; activeView = "patientProfile"; render(); }
+    function setSettingsTab(tab) { settingsTab = tab; render(); }
+    function staticNotice(message = "Vista previa estatica: la operacion real vive en React + FastAPI.") {
+      document.getElementById("panel").innerHTML = `<div class="panel-box"><div class="panel-head"><h2>Vista previa</h2><button class="icon-btn" onclick="closePanel()">X</button></div><div class="panel-body"><p>${message}</p><p class="subtitle">Use la app React conectada al backend para guardar, autorizar Google, imprimir tickets o ejecutar IA.</p></div></div>`;
+      document.getElementById("panel").classList.add("open");
+    }
+
+    function closePanel() {
+      document.getElementById("panel").classList.remove("open");
+      document.getElementById("panel").innerHTML = "";
+    }
+
+    function showToast(message) {
+      const toast = document.createElement("div");
+      toast.className = "toast";
+      toast.textContent = message;
+      document.body.appendChild(toast);
+      setTimeout(() => toast.remove(), 2400);
+    }
+
+    function dayIndexFromDate(value) {
+      const day = new Date(`${value}T00:00:00`).getDay();
+      return day === 0 ? 4 : Math.max(0, Math.min(4, day - 1));
+    }
+
+    function deletePreviewPatient(index) {
+      patients.splice(index, 1);
+      selectedPatient = patients[0] || ["HC-000001", "Paciente Nuevo", "DNI", "", "Otro", "", "Web", "Hoy"];
+      savePreviewState();
+      render();
+      showToast("Paciente anulado en preview local");
+    }
+
+    function previewPatientPhoto(input) {
+      const file = input.files && input.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        previewPhoto = String(reader.result);
+        const box = document.getElementById("photoPreview");
+        const label = document.getElementById("photoName");
+        if (box) box.innerHTML = `<img src="${previewPhoto}" alt="Foto">`;
+        if (label) label.textContent = file.name;
+        savePreviewState();
+      };
+      reader.readAsDataURL(file);
+    }
+
+    function savePreviewPatient(index = null) {
+      const first = document.getElementById("patientFirst").value.trim();
+      const last = document.getElementById("patientLast").value.trim();
+      const name = `${first} ${last}`.trim() || "Paciente sin nombre";
+      const birth = isoToDisplay(document.getElementById("patientBirth").value);
+      const row = [
+        index === null ? `HC-${String(patients.length + 1).padStart(6, "0")}` : patients[index][0],
+        name,
+        `${document.getElementById("patientDocType").value} ${document.getElementById("patientDoc").value}`.trim(),
+        birth,
+        document.getElementById("patientSex").value,
+        document.getElementById("patientPhone").value,
+        "Web",
+        "Hoy"
+      ];
+      if (index === null) patients.unshift(row); else patients[index] = row;
+      selectedPatient = row;
+      savePreviewState();
+      closePanel();
+      activeView = "patientProfile";
+      render();
+      showToast("Paciente guardado en preview local");
+    }
+
+    function saveAppointmentFromFields(prefix) {
+      const appointment = {
+        patient: document.getElementById(`${prefix}Patient`).value,
+        doctor: document.getElementById(`${prefix}Doctor`).value,
+        date: document.getElementById(`${prefix}Date`).value,
+        time: document.getElementById(`${prefix}Time`).value,
+        type: document.getElementById(`${prefix}Type`).value,
+        status: document.getElementById(`${prefix}Status`) ? document.getElementById(`${prefix}Status`).value : "programada",
+        reason: document.getElementById(`${prefix}Reason`) ? document.getElementById(`${prefix}Reason`).value : ""
+      };
+      previewAppointments.unshift(appointment);
+      savePreviewState();
+      activeView = "schedule";
+      render();
+      showToast("Cita generada en agenda preview");
+    }
+
+    function saveQuickAppointment() { saveAppointmentFromFields("quick"); }
+    function savePanelAppointment() { closePanel(); saveAppointmentFromFields("appointment"); }
+
+    function syncPreviewGoogle() {
+      showToast("Google Calendar: listo para OAuth real en React + FastAPI");
+    }
+
+    function setClinicSectionPreview(name) {
+      clinicSection = name;
+      localStorage.setItem("delmatPreviewClinicSection", name);
+      render();
+      showToast(`${name}: seccion editable seleccionada`);
+    }
+
+    function savePreviewSettings() {
+      localStorage.setItem("delmatPreviewSettingsSavedAt", new Date().toISOString());
+      showToast("Configuracion guardada en preview local");
+    }
+
+    function authorizePreviewGoogle() {
+      savePreviewSettings();
+      showToast("OAuth Google preparado: ingrese Client ID/Secret en la app real");
+    }
+
+    function testPreviewGoogleSync() {
+      showToast("Sync Google validado visualmente; backend usa /api/settings/google-calendar/test-sync");
+    }
+
+    function testPreviewHealth() {
+      const api = "https://attempt-vii-perception-forward.trycloudflare.com";
+      fetch(`${api}/health`).then(r => showToast(r.ok ? "Backend /health responde OK" : "Backend respondio con error")).catch(() => showToast("No se pudo alcanzar /health desde esta preview"));
+    }
+
+    function savePreviewUser() {
+      localStorage.setItem("delmatPreviewUserSavedAt", new Date().toISOString());
+      showToast("Usuario guardado en preview local");
+    }
+
+    function previewClinicalFiles(input) {
+      const names = Array.from(input.files || []).map(file => file.name);
+      const target = document.getElementById("clinicalFileList");
+      if (target) target.textContent = names.length ? names.join(", ") : "Sin archivos seleccionados";
+      if (names.length) showToast(`${names.length} archivo(s) adjuntos en preview`);
+    }
+
+    function setCie10Mode(mode) {
+      cie10SearchMode = mode;
+      const input = document.getElementById("cie10Search");
+      const codeTab = document.getElementById("cieTabCode");
+      const dxTab = document.getElementById("cieTabDx");
+      if (codeTab && dxTab) {
+        codeTab.classList.toggle("active", mode === "code");
+        dxTab.classList.toggle("active", mode === "diagnosis");
+      }
+      if (input) {
+        input.value = "";
+        input.placeholder = mode === "code" ? "Ej.: M62.4, M624, J09" : "Ej.: contractura, influenza, faringitis";
+      }
+      const box = document.getElementById("cie10Suggestions");
+      if (box) box.innerHTML = "";
+    }
+
+    function renderCie10Suggestions(query) {
+      const box = document.getElementById("cie10Suggestions");
+      if (!box) return;
+      const text = query.trim();
+      if (text.length < 2) {
+        box.innerHTML = "";
+        return;
+      }
+      const normalizedCode = text.toUpperCase().replace(/[^A-Z0-9]/g, "");
+      const normalizedText = text.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+      const rows = terminologyRows
+        .filter(row => {
+          if (row[0] !== "CIE-10") return false;
+          const code = row[1].toUpperCase().replace(/[^A-Z0-9]/g, "");
+          const display = row[2].normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+          return cie10SearchMode === "code" ? code.startsWith(normalizedCode) : display.includes(normalizedText);
+        })
+        .slice(0, 8);
+      box.innerHTML = rows.length ? `<div class="suggestions" role="listbox">${rows.map(row => `<button role="option" onclick="chooseCie10('${row[1]}','${row[2].replace(/'/g, "\\'")}')"><strong>${row[1]}</strong> ${row[2]} <span class="subtitle">${row[3]}</span></button>`).join("")}</div>` : `<div class="subtitle">No hay coincidencias para seleccionar. Actualice CIE-10 desde Terminologia + CDSS para cargar la base completa.</div>`;
+    }
+
+    function chooseCie10(code, display) {
+      document.getElementById("cie10Search").value = `${code} ${display}`;
+      document.getElementById("dxDescription").value = "";
+      const selected = document.getElementById("cie10Selected");
+      if (selected) {
+        selected.className = "notice ok";
+        selected.innerHTML = `<strong>CIE-10 ${code}</strong><br>${display}`;
+      }
+      document.getElementById("cie10Suggestions").innerHTML = "";
+    }
+
+    function savePreviewConsultation() {
+      const dx = document.getElementById("cie10Search") ? document.getElementById("cie10Search").value : "";
+      if (!dx.trim()) {
+        showToast("Seleccione un diagnostico CIE-10 antes de guardar");
+        return;
+      }
+      const plan = document.querySelector("textarea[placeholder='Empieza a escribir...']")?.value || "";
+      const support = document.getElementById("dxDescription")?.value || "";
+      previewNotes.unshift({
+        patient: selectedPatient[1],
+        type: "consulta_integral",
+        date: new Date().toLocaleString("es-PE"),
+        content: `S: ${document.querySelector("input[placeholder='gripa, dolor, control...']")?.value || "Sin motivo"}\nO: signos vitales registrados\nA: ${dx}${support ? " - " + support : ""}\nP: ${plan || "Plan pendiente"}`
+      });
+      savePreviewState();
+      render();
+      showToast("Consulta SOAP guardada en preview local");
+    }
+
+    function savePreviewSoap() {
+      const content = `S: ${document.getElementById("soapS").value || "Sin registro"}\nO: ${document.getElementById("soapO").value || "Sin registro"}\nA: ${document.getElementById("soapA").value || "Sin registro"}\nP: ${document.getElementById("soapP").value || "Sin registro"}`;
+      previewNotes.unshift({ patient: document.getElementById("notePatient").value, type: "soap_evolucion", date: new Date().toLocaleString("es-PE"), content });
+      savePreviewState();
+      closePanel();
+      activeView = "clinical";
+      selectedPatient = patients.find(p => p[1] === previewNotes[0].patient) || selectedPatient;
+      render();
+      showToast("Evolucion SOAP guardada en preview local");
+    }
+
+    function uploadPreviewImage() {
+      const file = document.getElementById("imagingFile").files[0];
+      if (!file) {
+        showToast("Seleccione una imagen o DICOM primero");
+        return;
+      }
+      imagingStudies.unshift([`IMG-${String(imagingStudies.length + 1).padStart(4, "0")}`, document.getElementById("imagingPatient").value, "OT", file.name, "pendiente_orthanc", "sin_analisis", "subido_manual"]);
+      render();
+      showToast("Imagen agregada a la lista preview");
+    }
+
+    function previewAnalyzeImage() {
+      if (!imagingStudies.length) {
+        showToast("Suba o seleccione un estudio primero");
+        return;
+      }
+      imagingStudies[0][5] = "preinforme_ia_no_validado";
+      render();
+      showToast("Preinforme IA no validado generado en preview");
+    }
+
+    function reviewPreviewAi() {
+      if (!imagingStudies.length) {
+        showToast("No hay estudio para revisar");
+        return;
+      }
+      imagingStudies[0][6] = "revision_medica_requerida";
+      render();
+      showToast("Borrador aceptado solo como revision preview");
+    }
+
+    function printPreviewTicket() {
+      localStorage.setItem("delmatPreviewLastTicket", new Date().toISOString());
+      showToast("Ticket preparado para impresion preview");
+      window.print();
+    }
+
+    function closePreviewCashSession() {
+      localStorage.setItem("delmatPreviewCashClosedAt", new Date().toISOString());
+      showToast("Turno de caja cerrado en preview local");
+    }
+
+    function openPanel(type, index = null) {
+      const titles = { patient: index === null ? "Nuevo paciente" : "Editar paciente", appointment: "Nueva cita", product: "Nuevo producto o servicio", note: "Evolucion SOAP", user: "Nuevo usuario", invoice: "Nueva factura", payment: "Registrar pago", lead: "Nuevo lead", campaign: "Nueva campana", admission: "Nueva admision", ticket: "Nuevo ticket", templateEdit: "Editar plantilla", filters: "Filtros avanzados" };
+      let body = "";
+      let action = "";
+      if (type === "patient") {
+        const p = index === null ? ["", "", "DNI ", "", "", "+51 ", "WhatsApp", ""] : patients[index];
+        const docParts = String(p[2] || "DNI ").split(" ");
+        body = `<div class="grid two"><div><div class="big-avatar" id="photoPreview">${previewPhoto ? `<img src="${previewPhoto}" alt="Foto">` : "🙂"}</div><label class="primary" for="patientPhoto" style="margin-top:12px;cursor:pointer">Adjuntar Foto</label><input id="patientPhoto" type="file" accept="image/*" style="display:none" onchange="previewPatientPhoto(this)"><div id="photoName" class="subtitle"></div><label class="field" style="margin-top:16px">Notas internas<textarea id="patientNotes"></textarea></label></div><div><h3>Informacion General</h3><div class="form-grid"><label class="field">Grupo de pacientes<input id="patientGroup"></label><label class="field">Nombre(s) *<input id="patientFirst" value="${p[1]?.split(" ")[0] || ""}"></label><label class="field">Apellido(s) *<input id="patientLast" value="${p[1]?.split(" ").slice(1).join(" ") || ""}"></label><label class="field">Fecha de nacimiento *<input id="patientBirth" type="date" value="${displayToIso(p[3])}"></label><label class="field">Sexo *<select id="patientSex"><option>${p[4] || "Seleccione"}</option><option>Femenino</option><option>Masculino</option><option>Otro</option></select></label><label class="field">Email *<input id="patientEmail" value="${p[1]?.includes("Maria") ? "maria.rodriguez@example.com" : ""}"></label><label class="field">Telefono movil *<input id="patientPhone" value="${p[5] || "+51 "}"></label><label class="field">Tipo de identificacion<select id="patientDocType"><option>${docParts[0] || "DNI"}</option><option>DNI</option><option>CE</option><option>Pasaporte</option></select></label><label class="field">Numero de Identidad Personal<input id="patientDoc" value="${docParts.slice(1).join(" ") || ""}"></label></div><h3>Informacion Demografica</h3><label class="field">Direccion<input id="patientAddress"></label><div class="form-grid"><label class="field">Pais<input value="Peru"></label><label class="field">Estado<input></label><label class="field">Ciudad<input></label><label class="field">Codigo Postal<input></label><label class="field">Numero exterior<input></label><label class="field">Numero interior<input></label></div></div></div>`;
+        action = `<button class="primary" onclick="savePreviewPatient(${index === null ? "null" : index})">Guardar Paciente</button>`;
+      } else if (type === "appointment") {
+        body = `<label class="field">Paciente<select id="appointmentPatient">${patients.map(p=>`<option>${p[1]}</option>`).join("")}</select></label><label class="field">Profesional<select id="appointmentDoctor">${doctors.map(d=>`<option>${d[1]}</option>`).join("")}</select></label><div class="form-grid"><label class="field">Fecha<input id="appointmentDate" type="date" value="${new Date().toISOString().slice(0,10)}"></label><label class="field">Hora<input id="appointmentTime" type="time" value="09:00"></label></div><label class="field">Tipo<select id="appointmentType"><option>Presencial</option><option>Teleconsulta</option><option>Domicilio</option></select></label><label class="field">Estado<select id="appointmentStatus"><option>programada</option><option>confirmada</option><option>llego</option><option>en atencion</option><option>atendida</option><option>cancelada</option></select></label><label class="field">Motivo<textarea id="appointmentReason" placeholder="Motivo de consulta"></textarea></label>`;
+        action = `<button class="primary" onclick="savePanelAppointment()">Generar cita</button>`;
+      } else if (type === "note") {
+        body = `<label class="field">Paciente<select id="notePatient">${patients.map(p=>`<option ${p[1]===selectedPatient[1] ? "selected" : ""}>${p[1]}</option>`).join("")}</select></label><label class="field">Profesional<select id="noteDoctor">${doctors.map(d=>`<option>${d[1]}</option>`).join("")}</select></label><section class="card"><div class="card-head">Mini HCL - Evolucion SOAP</div><div class="panel-body"><label class="field">S - Subjetivo<textarea id="soapS" placeholder="Motivo, sintomas, evolucion referida"></textarea></label><label class="field">O - Objetivo<textarea id="soapO" placeholder="Signos vitales, examen, hallazgos"></textarea></label><label class="field">A - Analisis / Diagnostico<textarea id="soapA" placeholder="Impresion diagnostica, CIE-10, diferenciales"></textarea></label><label class="field">P - Plan<textarea id="soapP" placeholder="Tratamiento, receta, ordenes, control"></textarea></label></div></section>`;
+        action = `<button class="primary" onclick="savePreviewSoap()">Guardar evolucion</button>`;
+      } else if (type === "user") {
+        body = `<div class="form-grid"><label class="field">Nombre completo<input id="userName" value="Nuevo usuario"></label><label class="field">Correo<input id="userEmail" value="usuario@delmat.local"></label><label class="field">Sede<select id="userBranch"><option>Sede Central</option><option>Sede Norte</option></select></label><label class="field">Rol<select id="userRole"><option>Medico</option><option>Administrador</option><option>Enfermeria</option><option>Recepcion</option><option>Caja</option></select></label><label class="field">Especialidad<input id="userSpecialty" value="Medicina general"></label><label class="field">Telefono<input id="userPhone" value="+51 900 111 222"></label></div><div class="toggle-list">${toggleRow("Usuario activo")}${toggleRow("2FA activo", false)}${toggleRow("Permiso pacientes")}${toggleRow("Permiso HCE")}${toggleRow("Permiso agenda")}</div>`;
+        action = `<button class="primary" onclick="savePreviewUser();closePanel()">Guardar usuario</button>`;
+      } else if (type === "invoice") {
+        body = `<div class="form-grid"><label class="field">Paciente<select>${patients.map(p=>'<option>'+p[1]+'</option>').join('')}</select></label><label class="field">Tipo de comprobante<select><option>Boleta</option><option>Factura</option></select></label><label class="field">Concepto<input value="Consulta medicina interna"></label><label class="field">Monto<input value="S/ 150.00"></label></div><label class="field">Notas<textarea placeholder="Observaciones del comprobante"></textarea></label>`;
+        action = `<button class="primary" onclick="showToast('Comprobante generado en preview');closePanel()">Generar comprobante</button>`;
+      } else if (type === "payment") {
+        body = `<div class="form-grid"><label class="field">Paciente<select>${patients.map(p=>'<option>'+p[1]+'</option>').join('')}</select></label><label class="field">Monto<input value="S/ 150.00"></label><label class="field">Metodo de pago<select><option>Efectivo</option><option>Tarjeta</option><option>Transferencia</option><option>Yape/Plin</option></select></label><label class="field">Referencia<input placeholder="Numero de operacion"></label></div>`;
+        action = `<button class="primary" onclick="showToast('Pago registrado en preview');closePanel()">Registrar</button>`;
+      } else if (type === "lead") {
+        body = `<div class="form-grid"><label class="field">Nombre completo<input placeholder="Nombre del prospecto"></label><label class="field">Telefono<input placeholder="+51 ..."></label><label class="field">Canal de captacion<select><option>WhatsApp</option><option>Facebook</option><option>Google</option><option>Referido</option><option>Presencial</option></select></label><label class="field">Interes<input placeholder="Control preventivo, consulta..."></label></div><label class="field">Notas<textarea placeholder="Notas del primer contacto"></textarea></label>`;
+        action = `<button class="primary" onclick="showToast('Lead agregado al CRM en preview');closePanel()">Guardar lead</button>`;
+      } else if (type === "campaign") {
+        body = `<label class="field">Nombre de la campana<input placeholder="Ej: Control anual preventivo"></label><label class="field">Canal<select><option>WhatsApp</option><option>Email</option><option>SMS</option></select></label><label class="field">Segmento<select><option>Todos los pacientes</option><option>Pacientes inactivos 12 meses</option><option>Cumpleanos del mes</option><option>Diagnostico E11 diabetes</option></select></label><label class="field">Mensaje<textarea placeholder="Texto del mensaje de la campana..."></textarea></label>`;
+        action = `<button class="primary" onclick="showToast('Campana creada en preview');closePanel()">Crear campana</button>`;
+      } else if (type === "admission") {
+        body = `<div class="form-grid"><label class="field">Paciente<select>${patients.map(p=>'<option>'+p[1]+'</option>').join('')}</select></label><label class="field">Servicio<select><option>Medicina interna</option><option>Cirugia</option><option>Pediatria</option><option>Observacion</option></select></label><label class="field">Cama<select>${beds.filter(b=>b[4]==='libre').map(b=>'<option>Cama '+b[0]+'</option>').join('')||'<option>Sin camas libres</option>'}</select></label><label class="field">Medico tratante<select>${doctors.map(d=>'<option>'+d[1]+'</option>').join('')}</select></label></div><label class="field">Diagnostico de ingreso<input placeholder="CIE-10 o descripcion"></label><label class="field">Notas de admision<textarea placeholder="Observaciones del ingreso"></textarea></label>`;
+        action = `<button class="primary" onclick="showToast('Admision registrada en preview');closePanel()">Registrar admision</button>`;
+      } else if (type === "ticket") {
+        body = `<label class="field">Asunto<input placeholder="Describa el problema o solicitud"></label><label class="field">Modulo afectado<select><option>Agenda</option><option>Facturacion</option><option>HCE</option><option>Permisos</option><option>Integraciones</option><option>Imagenes / IA</option><option>Otro</option></select></label><label class="field">Prioridad<select><option>Baja</option><option>Media</option><option>Alta</option><option>Critica</option></select></label><label class="field">Descripcion detallada<textarea placeholder="Detalle los pasos para reproducir el problema"></textarea></label>`;
+        action = `<button class="primary" onclick="showToast('Ticket creado en preview');closePanel()">Crear ticket</button>`;
+      } else if (type === "templateEdit") {
+        body = `<label class="field">Nombre de la plantilla<input value="Nueva plantilla"></label><label class="field">Especialidad<select><option>Medicina general</option><option>Pediatria</option><option>Ginecologia</option><option>Urgencias</option><option>Hospitalizacion</option></select></label><label class="field">Secciones (schema JSON)<textarea placeholder='[{"label":"Motivo de consulta"},{"label":"Antecedentes"},{"label":"Examen fisico"},{"label":"Diagnostico CIE-10"},{"label":"Plan de tratamiento"}]' style="min-height:160px"></textarea></label><label class="field">Renderer<select><option>openmrs-form-engine-compatible</option><option>custom-json-renderer</option></select></label>`;
+        action = `<button class="primary" onclick="showToast('Plantilla guardada en preview');closePanel()">Guardar plantilla</button>`;
+      } else if (type === "filters") {
+        body = `<div class="form-grid"><label class="field">Periodo<select><option>Ultimo mes</option><option>Ultimos 3 meses</option><option>Ultimo ano</option><option>Personalizado</option></select></label><label class="field">Sede<select><option>Todas las sedes</option><option>Sede Central</option><option>Sede Norte</option></select></label><label class="field">Especialidad<select><option>Todas</option><option>Medicina interna</option><option>Pediatria</option><option>Traumatologia</option><option>Ginecologia</option></select></label><label class="field">Profesional<select><option>Todos</option>${doctors.map(d=>'<option>'+d[1]+'</option>').join('')}</select></label></div><label class="field">Diagnostico CIE-10<input placeholder="Ej: E11, J06, R10.4"></label>`;
+        action = `<button class="primary" onclick="showToast('Filtros aplicados en preview');closePanel()">Aplicar filtros</button>`;
+      } else {
+        body = `<label class="field">SKU<input id="productSku" value="CONS-MI-001"></label><label class="field">Nombre<input id="productName" value="Consulta medicina interna"></label><label class="field">Categoria<input value="Servicio"></label><label class="field">Precio<input value="S/ 150.00"></label>`;
+        action = `<button class="primary" onclick="localStorage.setItem('delmatPreviewProductSavedAt', new Date().toISOString());closePanel();showToast('Producto guardado en preview local')">Guardar item</button>`;
+      }
+      document.getElementById("panel").innerHTML = `<div class="panel-box"><div class="panel-head"><h2>${titles[type]}</h2><button class="icon-btn" onclick="closePanel()">X</button></div><div class="panel-body">${body}${action}</div></div>`;
+      document.getElementById("panel").classList.add("open");
+    }
+
+    // =============================================
+    // NUEVAS FUNCIONES - Sidebar, Busqueda, Agente
+    // =============================================
+
+    function closeSidebar() {
+      const sb = document.getElementById("sidebar");
+      const ov = document.getElementById("sidebarOverlay");
+      if (sb) sb.classList.remove("open");
+      if (ov) ov.classList.remove("active");
+    }
+
+    function globalSearch(query) {
+      const box = document.getElementById("searchResults");
+      if (!box) return;
+      const text = query.trim().toLowerCase();
+      if (text.length < 2) { box.classList.remove("active"); return; }
+      const results = [];
+      patients.forEach((p, i) => {
+        const searchable = [p[1], p[0], p[2], p[5]].join(" ").toLowerCase();
+        if (searchable.includes(text)) results.push({ icon: "PA", label: p[1], sub: p[0] + " - " + p[2], action: "selectPatient(" + i + ")" });
+      });
+      nav.forEach(group => group[1].forEach(item => {
+        if (enabledModules[item[0]] !== false && item[1].toLowerCase().includes(text)) {
+          results.push({ icon: item[2], label: item[1], sub: group[0], action: "go('" + item[0] + "')" });
+        }
+      }));
+      previewAppointments.forEach(a => {
+        if (a.patient.toLowerCase().includes(text) || a.doctor.toLowerCase().includes(text)) {
+          results.push({ icon: "AG", label: a.patient, sub: a.doctor + " - " + a.date, action: "go('schedule')" });
+        }
+      });
+      if (!results.length) {
+        box.innerHTML = '<div class="search-result"><span class="sr-sub">Sin resultados para "' + text + '"</span></div>';
+      } else {
+        box.innerHTML = results.slice(0, 8).map(r => '<div class="search-result" onmousedown="' + r.action + '"><div class="sr-icon">' + r.icon + '</div><div><div class="sr-label">' + r.label + '</div><div class="sr-sub">' + r.sub + '</div></div></div>').join("");
+      }
+      box.classList.add("active");
+    }
+
+    function closeSearchResults() {
+      const box = document.getElementById("searchResults");
+      if (box) box.classList.remove("active");
+    }
+
+    // =============================================
+    // AGENTE DE MEJORA DEL SISTEMA
+    // =============================================
+
+    function toggleAgent() {
+      agentVisible = !agentVisible;
+      const panel = document.getElementById("agentPanel");
+      if (!panel) return;
+      if (agentVisible) {
+        panel.classList.add("open");
+        renderAgentPanel();
+      } else {
+        panel.classList.remove("open");
+      }
+    }
+
+    function renderAgentPanel() {
+      const suggestions = getAgentSuggestions();
+      const panel = document.getElementById("agentPanel");
+      if (!panel) return;
+      panel.innerHTML = `
+        <div class="agent-head">
+          <h3>\u{1F916} Agente de mejora</h3>
+          <button class="icon-btn" onclick="toggleAgent()" style="width:32px;height:32px;font-size:14px">\u2715</button>
+        </div>
+        <div class="agent-body">
+          ${suggestions.map(s => `
+            <div class="agent-suggestion" onclick="${s.action}">
+              <strong>${s.priority === 'alta' ? '\u{1F534}' : s.priority === 'media' ? '\u{1F7E1}' : '\u{1F7E2}'} ${s.title}</strong>
+              <span>${s.description}</span>
+            </div>`).join("")}
+        </div>`;
+    }
+
+    function getAgentSuggestions() {
+      const suggestions = [];
+      if (patients.length < 5) suggestions.push({ priority: "media", title: "Agregar mas pacientes", description: "Solo hay " + patients.length + " pacientes. Agregue mas para probar el flujo completo.", action: "go('patients')" });
+      suggestions.push({ priority: "alta", title: "Configurar Google Calendar", description: "La integracion con Google Calendar no esta activa. Configure OAuth en Configuracion > Agenda.", action: "setSettingsTab('agenda');go('settings')" });
+      const disabledCount = Object.values(enabledModules).filter(v => !v).length;
+      if (disabledCount > 0) suggestions.push({ priority: "baja", title: disabledCount + " modulo(s) desactivado(s)", description: "Revise los modulos en Configuracion > Modulos.", action: "setSettingsTab('modules');go('settings')" });
+      suggestions.push({ priority: "media", title: "Probar AI Gateway", description: "Verifique que el endpoint de IA responde para habilitar preinformes automaticos.", action: "testAiGateway()" });
+      suggestions.push({ priority: "alta", title: "Validar seguridad CDSS", description: "Ejecute la validacion de recetas para confirmar alertas de alergia.", action: "go('terminology')" });
+      if (previewAppointments.length < 3) suggestions.push({ priority: "media", title: "Crear citas de prueba", description: "Agregue citas para probar la agenda y recordatorios.", action: "go('schedule')" });
+      suggestions.push({ priority: "baja", title: "Exportar datos de respaldo", description: "Genere un reporte CSV de pacientes y citas como respaldo.", action: "exportReport()" });
+      return suggestions;
+    }
+
+    // =============================================
+    // FUNCIONES DE MODULOS
+    // =============================================
+
+    function toggleModule(key) {
+      if (key === "settings") { showToast("El modulo de configuracion no se puede desactivar"); return; }
+      enabledModules[key] = !enabledModules[key];
+      localStorage.setItem("delmatModules", JSON.stringify(enabledModules));
+      render();
+      showToast(enabledModules[key] ? "Modulo activado: " + key : "Modulo desactivado: " + key);
+    }
+
+    function setClinicalTab(index) {
+      clinicalTab = index;
+      render();
+    }
+
+    // =============================================
+    // FUNCIONES DE IA
+    // =============================================
+
+    function analyzeWithAI() {
+      if (!imagingStudies.length) { showToast("Suba un estudio primero"); return; }
+      showToast("Enviando estudio al AI Gateway...");
+      const study = imagingStudies[0];
+      const payload = { prompt: "Analizar estudio radiologico", model_name: "MedGemma", model_version: "demo-adapter", study: { modality: study[2], description: study[3] }, safety: {} };
+      fetch("http://localhost:8010/analyze", {
+        method: "POST",
+        headers: {"Content-Type": "application/json"},
+        body: JSON.stringify(payload),
+        signal: AbortSignal.timeout(10000)
+      })
+      .then(r => r.json())
+      .then(data => {
+        imagingStudies[0][5] = "preinforme_ia_no_validado";
+        render();
+        showToast("Preinforme IA: " + (data.text || "resultado recibido").slice(0, 100));
+      })
+      .catch(() => {
+        imagingStudies[0][5] = "preinforme_ia_no_validado";
+        render();
+        showToast("Preview: preinforme simulado (AI Gateway no disponible)");
+      });
+    }
+
+    function testAiGateway() {
+      showToast("Probando AI Gateway...");
+      const endpoints = ["http://localhost:8010/health", "http://ai_gateway:8010/health"];
+      Promise.any(endpoints.map(url => fetch(url, { signal: AbortSignal.timeout(5000) }).then(r => r.ok ? r.json() : Promise.reject())))
+        .then(data => showToast("AI Gateway OK: modo " + (data.mode || "conectado")))
+        .catch(() => showToast("AI Gateway no alcanzable. Verifique que Docker este corriendo."));
+    }
+
+    function syncOrthanc() {
+      showToast("Sincronizacion Orthanc PACS iniciada...");
+      setTimeout(() => showToast("Orthanc: 2 estudios sincronizados en preview"), 1500);
+    }
+
+    // =============================================
+    // FUNCIONES DE EXPORTACION
+    // =============================================
+
+    function exportReport() {
+      let csv = "Tipo,Nombre,ID,Detalle\n";
+      patients.forEach(p => csv += "Paciente," + p[1] + "," + p[0] + "," + p[2] + "\n");
+      previewAppointments.forEach(a => csv += "Cita," + a.patient + "," + a.doctor + "," + a.date + " " + a.time + "\n");
+      previewNotes.forEach(n => csv += "Nota," + n.patient + "," + n.type + "," + n.date + "\n");
+      const blob = new Blob([csv], {type: "text/csv;charset=utf-8;"});
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = "reporte_delmat_" + new Date().toISOString().slice(0,10) + ".csv";
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      showToast("Reporte CSV descargado");
+    }
+
+    function exportBedReport() {
+      let csv = "Cama,Habitacion,Piso,Servicio,Estado,Paciente\n";
+      beds.forEach(b => csv += b.join(",") + "\n");
+      const blob = new Blob([csv], {type: "text/csv;charset=utf-8;"});
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = "ocupacion_camas_" + new Date().toISOString().slice(0,10) + ".csv";
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      showToast("Reporte de ocupacion de camas descargado");
+    }
+
+    // =============================================
+    // FUNCIONES DE TERMINOLOGIA Y CDSS
+    // =============================================
+
+    function validatePrescription() {
+      staticNotice('<strong>\u26A0\uFE0F ALERTA CDSS - Alergia medicamentosa detectada</strong><br><br>Paciente <strong>Maria Rodriguez</strong> registra alergia a <strong>penicilina</strong>.<br>El medicamento <strong>Amoxicilina 500 mg</strong> (RxNorm 308182) pertenece al grupo de las penicilinas.<br><br><strong>Accion requerida:</strong> justificacion clinica obligatoria antes de prescribir.<br><br><div class="info-row"><span>Endpoint</span><span>/api/cdss/evaluate-prescription</span></div><div class="info-row"><span>Resultado</span><span>warn_require_justification</span></div>');
+    }
+
+    function searchTerminologyDemo() {
+      go("terminology");
+      setTimeout(() => {
+        const input = document.getElementById("cie10Search");
+        if (input) { setCie10Mode("diagnosis"); input.value = "faringitis"; renderCie10Suggestions("faringitis"); }
+      }, 100);
+    }
+
+    function editTemplateSchema(code) {
+      openPanel("templateEdit");
+    }
+
+    // =============================================
+    // FUNCIONES DE CONFIGURACION
+    // =============================================
+
+    function addStaffRole() {
+      showToast("Nuevo rol 'Personalizado' agregado en preview");
+    }
+
+    function showBranchSelector() {
+      staticNotice('<strong>\u{1F4CD} Selector de sede</strong><br><br>\u2705 <strong>Sede Central</strong> - Av. Salud 123, Lima (activa)<br>\u25CB Sede Norte - Los Olivos<br><br>La sede determina inventario, caja, horarios y profesionales visibles.<br><br><em>En la app real, el cambio de sede actualiza filtros y datos del backend.</em>');
+    }
+
+    login();
+  </script>
+</body>
+</html>
