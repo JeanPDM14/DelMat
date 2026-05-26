@@ -1,0 +1,10 @@
+.git
+__pycache__
+.pytest_cache
+.mypy_cache
+storage
+*.db
+*.sqlite
+*.sqlite3
+*.log
+.env
