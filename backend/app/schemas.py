@@ -546,7 +546,8 @@ class AiImagingAnalysisRead(AiImagingAnalysisCreate, ReadBase):
 
 
 class AiImagingReviewRequest(BaseModel):
-    reviewed_by_id: int
+    # Auditoria 2026-05-26: reviewed_by_id ahora opcional (se completa con current_user.id)
+    reviewed_by_id: Optional[int] = None
     status: str = Field(pattern="^(aceptado|corregido|descartado|firmado)$")
     physician_notes: Optional[str] = None
     final_findings: Optional[str] = None
@@ -1081,3 +1082,39 @@ class LoginResponse(BaseModel):
     access_token: str
     token_type: str = "bearer"
     user: UserRead
+
+
+# ---------------------------------------------------------------------------
+# Nuevos schemas tipados (auditoria 2026-05-26)
+# ---------------------------------------------------------------------------
+
+
+class ReportExportRequest(BaseModel):
+    """Solicitud tipada para exportar reportes CSV (sustituye payload: dict)."""
+
+    report_type: str = Field(default="overview", description="overview | patients | appointments | diagnoses")
+    organization_id: Optional[int] = None
+    limit: int = Field(default=500, ge=1, le=5000)
+
+
+class AppointmentUpdate(BaseModel):
+    """Actualizacion parcial tipada de cita (sustituye payload: dict)."""
+
+    branch_id: Optional[int] = None
+    provider_id: Optional[int] = None
+    room_id: Optional[int] = None
+    start_time: Optional[datetime] = None
+    end_time: Optional[datetime] = None
+    duration_minutes: Optional[int] = Field(default=None, ge=5, le=480)
+    status: Optional[str] = None
+    appointment_type: Optional[str] = None
+    reason: Optional[str] = None
+    recurrence_rule: Optional[str] = None
+    telemedicine_url: Optional[str] = None
+    billing_status: Optional[str] = None
+    check_in_at: Optional[datetime] = None
+    check_out_at: Optional[datetime] = None
+
+
+class SystemDiagnosticsRequest(BaseModel):
+    organization_id: Optional[int] = None

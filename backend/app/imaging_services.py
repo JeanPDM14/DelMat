@@ -24,6 +24,12 @@ IDENTIFIABLE_DICOM_KEYS = {
 
 
 def get_orthanc_config(db: Session, organization_id: int = 1, branch_id: int | None = None) -> dict[str, Any]:
+    """Construye configuracion Orthanc.
+
+    Auditoria 2026-05-26: ya no usa credenciales por defecto "orthanc/orthanc".
+    Si no hay credenciales reales, retorna config marcada como "no_configurada"
+    para que el llamador maneje el error de manera segura.
+    """
     setting = (
         db.query(models.IntegrationSetting)
         .filter(
@@ -35,13 +41,33 @@ def get_orthanc_config(db: Session, organization_id: int = 1, branch_id: int | N
         .first()
     )
     config = dict(setting.config) if setting and setting.config else {}
+    base_url = os.getenv("ORTHANC_URL") or config.get("base_url") or ""
+    username = os.getenv("ORTHANC_USERNAME") or config.get("username") or ""
+    password = os.getenv("ORTHANC_PASSWORD") or config.get("password") or ""
+    viewer_path = os.getenv("ORTHANC_VIEWER_PATH") or config.get("viewer_path") or "/app/explorer.html#study?uuid="
+    is_configured = bool(base_url and username and password)
     return {
-        "base_url": os.getenv("ORTHANC_URL") or config.get("base_url") or "http://orthanc:8042",
-        "username": os.getenv("ORTHANC_USERNAME") or config.get("username") or "orthanc",
-        "password": os.getenv("ORTHANC_PASSWORD") or config.get("password") or "orthanc",
-        "viewer_path": os.getenv("ORTHANC_VIEWER_PATH") or config.get("viewer_path") or "/app/explorer.html#study?uuid=",
+        "base_url": base_url,
+        "username": username,
+        "password": password,
+        "viewer_path": viewer_path,
         "branch_id": branch_id,
+        "is_configured": is_configured,
     }
+
+
+def require_orthanc_config(db: Session, organization_id: int = 1, branch_id: int | None = None) -> dict[str, Any]:
+    """Como get_orthanc_config, pero lanza 503 si no esta configurado."""
+    config = get_orthanc_config(db, organization_id, branch_id)
+    if not config["is_configured"]:
+        raise HTTPException(
+            status_code=503,
+            detail=(
+                "Orthanc PACS no esta configurado. Defina ORTHANC_URL, ORTHANC_USERNAME y "
+                "ORTHANC_PASSWORD en variables de entorno, o registre IntegrationSetting tipo 'pacs_ris'."
+            ),
+        )
+    return config
 
 
 def create_imaging_study(db: Session, payload: schemas.ImagingStudyCreate):
@@ -84,7 +110,7 @@ def create_imaging_study(db: Session, payload: schemas.ImagingStudyCreate):
 
 
 def sync_studies_from_orthanc(db: Session, organization_id: int = 1, branch_id: int = 1) -> list[models.ImagingStudy]:
-    config = get_orthanc_config(db, organization_id, branch_id)
+    config = require_orthanc_config(db, organization_id, branch_id)
     try:
         response = httpx.get(
             f"{config['base_url'].rstrip('/')}/studies",
@@ -93,6 +119,8 @@ def sync_studies_from_orthanc(db: Session, organization_id: int = 1, branch_id: 
         )
         response.raise_for_status()
         orthanc_study_ids = response.json()
+    except HTTPException:
+        raise
     except Exception as exc:
         raise HTTPException(status_code=502, detail=f"No se pudo conectar con Orthanc: {exc}") from exc
 
@@ -353,6 +381,105 @@ def build_default_medgemma_prompt(study: models.ImagingStudy) -> str:
     )
 
 
+def ai_gateway_base_candidates() -> list[str]:
+    configured = os.getenv("AI_GATEWAY_URL") or os.getenv("MEDGEMMA_AI_GATEWAY_URL")
+    candidates = [configured, "http://localhost:8010", "http://ai_gateway:8010"]
+    normalized: list[str] = []
+    for candidate in candidates:
+        if not candidate:
+            continue
+        base = candidate.rstrip("/")
+        if base.endswith("/analyze"):
+            base = base[: -len("/analyze")]
+        if base not in normalized:
+            normalized.append(base)
+    return normalized
+
+
+def _ai_gateway_auth_headers() -> dict[str, str]:
+    """Devuelve headers de autenticacion para el AI gateway si AI_GATEWAY_TOKEN esta definido."""
+    token = (os.getenv("AI_GATEWAY_TOKEN") or "").strip()
+    if not token:
+        return {}
+    return {"Authorization": f"Bearer {token}"}
+
+
+def ai_runtime_health() -> dict[str, Any]:
+    medgemma_endpoint = os.getenv("MEDGEMMA_ENDPOINT")
+    if medgemma_endpoint:
+        return {
+            "available": True,
+            "status": "configured",
+            "mode": "external_medgemma_endpoint",
+            "endpoint": medgemma_endpoint,
+            "message": "MEDGEMMA_ENDPOINT esta configurado. Los preinformes se enviaran al endpoint definido.",
+        }
+
+    last_error = ""
+    for base in ai_gateway_base_candidates():
+        try:
+            # /health es publico por diseno (no necesita auth)
+            response = httpx.get(f"{base}/health", timeout=2)
+            response.raise_for_status()
+            payload = response.json()
+            return {
+                "available": True,
+                "status": "connected",
+                "mode": payload.get("mode", "ai_gateway"),
+                "endpoint": base,
+                "message": "AI Gateway conectado. La IA queda disponible para preinformes no validados.",
+                "details": payload,
+            }
+        except Exception as exc:
+            last_error = str(exc)
+
+    return {
+        "available": False,
+        "status": "safe_fallback",
+        "mode": "configuration_required",
+        "endpoint": None,
+        "message": (
+            "AI Gateway no esta conectado, pero DelMat sigue operativo: los estudios se guardan y el analisis queda pendiente. "
+            "Para IA real configure MEDGEMMA_ENDPOINT o ejecute el servicio ai_gateway con Docker Compose."
+        ),
+        "details": {"last_error": last_error},
+    }
+
+
+def call_ai_gateway_adapter(study: models.ImagingStudy, prompt: str, model_name: str, model_version: str) -> dict[str, str] | None:
+    payload = {
+        "prompt": prompt,
+        "model_name": model_name,
+        "model_version": model_version,
+        "study": {
+            "id": study.id,
+            "study_instance_uid": study.study_instance_uid,
+            "modality": study.modality,
+            "description": study.study_description,
+            "deidentified_metadata": study.deidentified_metadata or {},
+        },
+        "safety": {
+            "result_type": "preinforme_ia_no_validado",
+            "requires_human_review": True,
+            "deidentified_only": True,
+        },
+    }
+    headers = _ai_gateway_auth_headers()
+    for base in ai_gateway_base_candidates():
+        try:
+            response = httpx.post(f"{base}/analyze", json=payload, headers=headers, timeout=30)
+            response.raise_for_status()
+            data = response.json()
+            return {
+                "mode": data.get("mode", "ai_gateway"),
+                "model_version": data.get("model_version", model_version),
+                "text": data.get("text") or data.get("result_text") or "AI Gateway respondio sin texto de resultado.",
+            }
+        except Exception:
+            continue
+    return None
+
+
 def call_medgemma_adapter(study: models.ImagingStudy, prompt: str, model_name: str, model_version: str) -> dict[str, str]:
     endpoint = os.getenv("MEDGEMMA_ENDPOINT")
     if endpoint:
@@ -395,12 +522,16 @@ def call_medgemma_adapter(study: models.ImagingStudy, prompt: str, model_name: s
                 ),
             }
 
+    gateway_result = call_ai_gateway_adapter(study, prompt, model_name, model_version)
+    if gateway_result:
+        return gateway_result
+
     return {
         "mode": "configuration_required",
         "model_version": model_version or "not_configured",
         "text": (
-            "No hay endpoint MedGemma configurado. El estudio fue registrado y queda pendiente de analisis IA real. "
-            "Configure MEDGEMMA_ENDPOINT o el AI Gateway antes de solicitar preinformes asistidos por IA."
+            "No hay endpoint MedGemma ni AI Gateway conectado. El estudio fue registrado y queda pendiente de analisis IA real. "
+            "Configure MEDGEMMA_ENDPOINT o ejecute ai_gateway para generar preinformes asistidos por IA."
         ),
     }
 

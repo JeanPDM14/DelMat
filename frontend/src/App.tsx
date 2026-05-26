@@ -46,6 +46,18 @@ import {
   Video,
   X,
 } from "lucide-react";
+import {
+  DEFAULT_API_BASE_URL,
+  LOCAL_API_BASE_URL,
+  apiAssetUrl,
+  apiFetch,
+  checkApiHealth,
+  clearStoredApiBaseUrl,
+  requireOk,
+  resolveApiBaseUrl,
+  setStoredApiBaseUrl,
+  validateAndStoreApiBaseUrl,
+} from "./apiClient";
 
 type ViewKey =
   | "dashboard"
@@ -76,43 +88,7 @@ type PanelKey = "patient" | "patientEdit" | "appointment" | "product" | "note" |
 
 const LOGO_HORIZONTAL = "/assets/logo-delmat-horizontal.png";
 const LOGO_SYMBOL = "/assets/logo-delmat-symbol.png";
-const DEFAULT_API_BASE_URL = "https://attempt-vii-perception-forward.trycloudflare.com";
 const DEFAULT_CIE10_IMPORT_URL = "https://raw.githubusercontent.com/verasativa/CIE-10/master/cie-10.csv";
-
-function resolveApiBaseUrl() {
-  return localStorage.getItem("delmatApiBaseUrl") || import.meta.env.VITE_API_URL || DEFAULT_API_BASE_URL;
-}
-
-async function apiFetch(path: string, options: RequestInit = {}, apiBaseUrl = resolveApiBaseUrl()) {
-  const normalizedBase = apiBaseUrl.replace(/\/$/, "");
-  const normalizedPath = path.startsWith("/") ? path : `/${path}`;
-  const isFormData = typeof FormData !== "undefined" && options.body instanceof FormData;
-  const headers: Record<string, string> = { ...(isFormData ? {} : { "Content-Type": "application/json" }), ...((options.headers as Record<string, string> | undefined) ?? {}) };
-  const token = localStorage.getItem("delmatAccessToken");
-  if (token && !headers.Authorization) headers.Authorization = `Bearer ${token}`;
-  return fetch(`${normalizedBase}${normalizedPath}`, {
-    ...options,
-    headers,
-  });
-}
-
-function apiAssetUrl(url?: string | null) {
-  if (!url) return "";
-  if (/^https?:\/\//i.test(url)) return url;
-  return `${resolveApiBaseUrl().replace(/\/$/, "")}${url.startsWith("/") ? url : `/${url}`}`;
-}
-
-async function requireOk(response: Response, fallback: string) {
-  if (response.ok) return;
-  let detail = fallback;
-  try {
-    const payload = await response.json();
-    detail = typeof payload.detail === "string" ? payload.detail : JSON.stringify(payload.detail ?? payload);
-  } catch {
-    detail = response.statusText || fallback;
-  }
-  throw new Error(detail);
-}
 
 type Patient = {
   id: number;
@@ -184,6 +160,33 @@ type Provider = {
   id: string;
   name: string;
   specialty: string;
+};
+
+type CurrentUser = {
+  id: number;
+  email: string;
+  fullName: string;
+  roleTitle?: string | null;
+  specialty?: string | null;
+  effectivePermissions?: string[];
+};
+
+type SystemDiagnosticIssue = {
+  severity: "info" | "warn" | "error" | string;
+  code: string;
+  message: string;
+  action?: string;
+};
+
+type SystemDiagnostics = {
+  checked_at?: string;
+  api?: { status?: string };
+  database?: Record<string, unknown>;
+  terminology?: { status?: string; cie10_count?: number };
+  google_calendar?: Record<string, unknown>;
+  ai_gateway?: Record<string, unknown>;
+  orthanc?: Record<string, unknown>;
+  issues?: SystemDiagnosticIssue[];
 };
 
 type AdminPermission = {
@@ -270,6 +273,7 @@ type TerminologyRow = {
   display: string;
   source: string;
   status: string;
+  synonyms?: string[];
 };
 
 type AiRuntimeRow = {
@@ -604,6 +608,26 @@ function mapApiProviders(rows: RawRecord[]): Provider[] {
   return mapped.length ? mapped : providers;
 }
 
+function mapCurrentUser(raw: RawRecord | null | undefined): CurrentUser | null {
+  if (!raw?.id) return null;
+  return {
+    id: Number(raw.id),
+    email: raw.email ?? "",
+    fullName: raw.full_name ?? raw.email ?? `Usuario #${raw.id}`,
+    roleTitle: raw.role_title ?? null,
+    specialty: raw.specialty ?? null,
+    effectivePermissions: Array.isArray(raw.effective_permissions) ? raw.effective_permissions : [],
+  };
+}
+
+function getStoredCurrentUser(): CurrentUser | null {
+  try {
+    return mapCurrentUser(JSON.parse(localStorage.getItem("delmatCurrentUser") ?? "null"));
+  } catch {
+    return null;
+  }
+}
+
 const appointments: Appointment[] = [
   { id: 1, time: "09:00", patient: "María Rodríguez", doctor: "Dra. Valeria Ríos", status: "confirmada", type: "presencial", room: "Consultorio 101" },
   { id: 2, time: "10:00", patient: "Carlos Mendoza", doctor: "Dra. Valeria Ríos", status: "en atencion", type: "presencial", room: "Consultorio 102" },
@@ -660,18 +684,18 @@ const clinicalTemplates: ClinicalTemplateRow[] = [
 ];
 
 const terminologyRows: TerminologyRow[] = [
-  { system: "CIE-10", code: "J00", display: "Rinofaringitis aguda [resfriado comun]", source: "clinia/icd10-starter", status: "activo" },
-  { system: "CIE-10", code: "J02", display: "Faringitis aguda", source: "clinia/icd10-starter", status: "activo" },
-  { system: "CIE-10", code: "J02.9", display: "Faringitis aguda, no especificada", source: "clinia/icd10", status: "activo" },
-  { system: "CIE-10", code: "J09", display: "Influenza debida a ciertos virus de la influenza identificados", source: "clinia/icd10-starter", status: "activo" },
-  { system: "CIE-10", code: "J10", display: "Influenza debida a otro virus de la influenza identificado", source: "clinia/icd10-starter", status: "activo" },
-  { system: "CIE-10", code: "J11", display: "Influenza debida a virus no identificado", source: "clinia/icd10-starter", status: "activo" },
-  { system: "CIE-10", code: "M60", display: "Miositis", source: "clinia/icd10-starter", status: "activo" },
-  { system: "CIE-10", code: "M62", display: "Otros trastornos de los musculos", source: "clinia/icd10-starter", status: "activo" },
-  { system: "CIE-10", code: "M62.4", display: "Contractura muscular", source: "clinia/icd10-starter", status: "activo" },
-  { system: "CIE-10", code: "M62.5", display: "Atrofia y desgaste muscular no clasificados en otra parte", source: "clinia/icd10-starter", status: "activo" },
-  { system: "CIE-10", code: "M62.6", display: "Distension muscular", source: "clinia/icd10-starter", status: "activo" },
-  { system: "CIE-10", code: "E11", display: "Diabetes mellitus tipo 2", source: "OpenEMR ICD-10", status: "activo" },
+  { system: "CIE-10", code: "J00", display: "Rinofaringitis aguda [resfriado comun]", source: "clinia/icd10-starter", status: "activo", synonyms: ["resfriado", "catarro", "rinofaringitis"] },
+  { system: "CIE-10", code: "J02", display: "Faringitis aguda", source: "clinia/icd10-starter", status: "activo", synonyms: ["faringitis", "dolor de garganta"] },
+  { system: "CIE-10", code: "J02.9", display: "Faringitis aguda, no especificada", source: "clinia/icd10", status: "activo", synonyms: ["faringitis", "dolor de garganta"] },
+  { system: "CIE-10", code: "J09", display: "Influenza debida a ciertos virus de la influenza identificados", source: "clinia/icd10-starter", status: "activo", synonyms: ["gripe", "influenza", "virus influenza identificado"] },
+  { system: "CIE-10", code: "J10", display: "Influenza debida a otro virus de la influenza identificado", source: "clinia/icd10-starter", status: "activo", synonyms: ["gripe", "influenza"] },
+  { system: "CIE-10", code: "J11", display: "Influenza debida a virus no identificado", source: "clinia/icd10-starter", status: "activo", synonyms: ["gripe", "influenza no identificada"] },
+  { system: "CIE-10", code: "M60", display: "Miositis", source: "clinia/icd10-starter", status: "activo", synonyms: ["inflamacion muscular", "dolor muscular inflamatorio"] },
+  { system: "CIE-10", code: "M62", display: "Otros trastornos de los musculos", source: "clinia/icd10-starter", status: "activo", synonyms: ["trastorno muscular", "miopatia"] },
+  { system: "CIE-10", code: "M62.4", display: "Contractura muscular", source: "clinia/icd10-starter", status: "activo", synonyms: ["contractura", "contractura de musculo", "musculo contraido"] },
+  { system: "CIE-10", code: "M62.5", display: "Atrofia y desgaste muscular no clasificados en otra parte", source: "clinia/icd10-starter", status: "activo", synonyms: ["atrofia muscular", "desgaste muscular"] },
+  { system: "CIE-10", code: "M62.6", display: "Distension muscular", source: "clinia/icd10-starter", status: "activo", synonyms: ["distension muscular", "strain of muscle"] },
+  { system: "CIE-10", code: "E11", display: "Diabetes mellitus tipo 2", source: "OpenEMR ICD-10", status: "activo", synonyms: ["diabetes", "dm2"] },
   { system: "SNOMED-CT", code: "91936005", display: "Alergia a penicilina", source: "Snowstorm", status: "activo" },
   { system: "RxNorm", code: "308182", display: "Amoxicilina 500 mg", source: "RxNav/OpenFDA", status: "activo" },
 ];
@@ -682,6 +706,60 @@ const aiRuntimeRows: AiRuntimeRow[] = [
   { name: "Vertex AI Model Garden", runtime: "HTTPS escalable", endpoint: "MEDGEMMA_ENDPOINT", hardware: "Cloud administrado", status: "produccion futura" },
   { name: "Colab/Notebook", runtime: "experimentos y fine tuning", endpoint: "manual", hardware: "GPU notebook", status: "laboratorio" },
 ];
+
+function normalizeCieCode(value: string) {
+  return value.toUpperCase().replace(/[^A-Z0-9]/g, "");
+}
+
+function normalizeSearchText(value: string) {
+  return value.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
+}
+
+function terminologySearchText(row: TerminologyRow) {
+  return normalizeSearchText([row.display, ...(row.synonyms ?? [])].join(" "));
+}
+
+function mapTerminologyRow(raw: RawRecord): TerminologyRow | null {
+  const code = String(raw.code ?? "").trim();
+  const display = String(raw.display ?? raw.description ?? "").trim();
+  if (!code || !display) return null;
+  return {
+    system: String(raw.system ?? "CIE-10"),
+    code,
+    display,
+    source: String(raw.source ?? "PostgreSQL"),
+    status: raw.is_active === false ? "inactivo" : String(raw.status ?? "activo"),
+    synonyms: Array.isArray(raw.synonyms) ? raw.synonyms.map(String) : [],
+  };
+}
+
+function localCie10Matches(query: string, mode: "code" | "diagnosis" | "all", limit = 12) {
+  const codeQuery = normalizeCieCode(query);
+  const textQuery = normalizeSearchText(query);
+  if (!codeQuery && !textQuery) return [];
+  return terminologyRows
+    .filter((row) => {
+      if (row.system !== "CIE-10") return false;
+      const code = normalizeCieCode(row.code);
+      const text = terminologySearchText(row);
+      const codeMatch = codeQuery ? code === codeQuery || code.startsWith(codeQuery) || code.includes(codeQuery) : false;
+      const textMatch = textQuery ? text.includes(textQuery) : false;
+      return mode === "code" ? codeMatch : mode === "diagnosis" ? textMatch : codeMatch || textMatch;
+    })
+    .slice(0, limit);
+}
+
+function mergeTerminologyRows(primary: TerminologyRow[], secondary: TerminologyRow[], limit = 12) {
+  const seen = new Set<string>();
+  return [...primary, ...secondary]
+    .filter((row) => {
+      const key = `${row.system}:${normalizeCieCode(row.code)}`;
+      if (seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    })
+    .slice(0, limit);
+}
 
 const defaultAdvancedSettings: AdvancedSettings = {
   general: {
@@ -1375,8 +1453,8 @@ function PatientProfileView({
   );
 }
 
-function ClinicalRecordView({ patient, summary, notes, openPanel, onSaved }: { patient: Patient; summary: PatientSummaryData | null; notes: ClinicalNote[]; openPanel: (panel: PanelKey) => void; onSaved: () => Promise<void> }) {
-  if (patient.id >= 0) return <ClinicalEncounterView patient={patient} summary={summary} notes={notes} openPanel={openPanel} onSaved={onSaved} />;
+function ClinicalRecordView({ patient, summary, notes, openPanel, onSaved, currentUser, providers }: { patient: Patient; summary: PatientSummaryData | null; notes: ClinicalNote[]; openPanel: (panel: PanelKey) => void; onSaved: () => Promise<void>; currentUser: CurrentUser | null; providers: Provider[] }) {
+  if (patient.id >= 0) return <ClinicalEncounterView patient={patient} summary={summary} notes={notes} openPanel={openPanel} onSaved={onSaved} currentUser={currentUser} providers={providers} />;
   return (
     <div className="grid gap-6">
       <PageHeader title="Historia clinica" subtitle={`${patient.name} · ${patient.record}`} action={<PrimaryButton icon={<Plus className="h-4 w-4" />} onClick={() => openPanel("note")}>Nueva nota</PrimaryButton>} />
@@ -1448,11 +1526,12 @@ function integerValue(value: string) {
   return Number.isFinite(parsed) ? parsed : undefined;
 }
 
-function ClinicalEncounterView({ patient, summary, notes, openPanel, onSaved }: { patient: Patient; summary: PatientSummaryData | null; notes: ClinicalNote[]; openPanel: (panel: PanelKey) => void; onSaved: () => Promise<void> }) {
+function ClinicalEncounterView({ patient, summary, notes, openPanel, onSaved, currentUser, providers }: { patient: Patient; summary: PatientSummaryData | null; notes: ClinicalNote[]; openPanel: (panel: PanelKey) => void; onSaved: () => Promise<void>; currentUser: CurrentUser | null; providers: Provider[] }) {
   const [activeTab, setActiveTab] = useState<ClinicalRecordTab>("padecimiento");
   const [notice, setNotice] = useState<AppNotice | null>(null);
   const [saving, setSaving] = useState(false);
   const [attachmentFiles, setAttachmentFiles] = useState<File[]>([]);
+  const [selectedProviderId, setSelectedProviderId] = useState(String(currentUser?.id ?? providers[0]?.id ?? ""));
   const [vitals, setVitals] = useState({ heightM: "1.70", weightKg: "70.00", temperatureC: "37.00", respiratoryRate: "17", systolic: "120", diastolic: "80", heartRate: "80", oxygenSaturation: "98", headCircumference: "36.00", muscleMass: "15.00", bodyFat: "20.00" });
   const [complaint, setComplaint] = useState({ chiefComplaint: "", currentIllness: "", nutrition: "", notes: "" });
   const [topography, setTopography] = useState({ region: "", laterality: "", finding: "" });
@@ -1468,7 +1547,17 @@ function ClinicalEncounterView({ patient, summary, notes, openPanel, onSaved }: 
   const updatePhysicalExam = (key: string, value: string) => setPhysicalExam((current) => ({ ...current, [key]: value } as typeof current));
   const updateDiagnosisPlan = (key: string, value: string) => setDiagnosisPlan((current) => ({ ...current, [key]: value } as typeof current));
 
+  useEffect(() => {
+    if (selectedProviderId && providers.some((provider) => provider.id === selectedProviderId)) return;
+    setSelectedProviderId(String(currentUser?.id ?? providers[0]?.id ?? ""));
+  }, [currentUser?.id, providers, selectedProviderId]);
+
   const saveEncounter = async () => {
+    const providerId = Number(selectedProviderId || currentUser?.id || providers[0]?.id || 0);
+    if (!providerId) {
+      setNotice({ tone: "error", message: "Seleccione el profesional responsable antes de guardar la evolucion." });
+      return;
+    }
     if (!diagnosisPlan.diagnosisCode || !diagnosisPlan.diagnosisDescription) {
       setActiveTab("diagnostico");
       setNotice({ tone: "error", message: "Seleccione un diagnostico CIE-10 de la lista antes de terminar la consulta." });
@@ -1481,7 +1570,7 @@ function ClinicalEncounterView({ patient, summary, notes, openPanel, onSaved }: 
         method: "POST",
         body: JSON.stringify({
           patient_id: patient.id,
-          provider_id: 1,
+          provider_id: providerId,
           status: "en_atencion",
           complaint,
           topography,
@@ -1512,7 +1601,7 @@ function ClinicalEncounterView({ patient, summary, notes, openPanel, onSaved }: 
         uploadBody.append("file", file);
         uploadBody.append("patient_id", String(patient.id));
         uploadBody.append("consultation_id", String(consultation.id));
-        uploadBody.append("uploaded_by_id", "1");
+        uploadBody.append("uploaded_by_id", String(providerId));
         uploadBody.append("category", "consulta");
         requests.push(apiFetch("/api/files/upload", { method: "POST", body: uploadBody }));
       });
@@ -1556,6 +1645,11 @@ function ClinicalEncounterView({ patient, summary, notes, openPanel, onSaved }: 
             </div>
           </div>
           <div className="flex flex-wrap gap-2">
+            <Field label="Profesional responsable">
+              <select value={selectedProviderId} onChange={(event) => setSelectedProviderId(event.target.value)} className="h-10 rounded-md border border-slate-300 bg-white px-3 text-sm text-slate-900">
+                {providers.map((provider) => <option key={provider.id} value={provider.id}>{provider.name} - {provider.specialty}</option>)}
+              </select>
+            </Field>
             <SecondaryButton icon={<MoreHorizontal className="h-4 w-4" />} onClick={() => openPanel("note")}>Nota rapida</SecondaryButton>
             <PrimaryButton icon={<CheckCircle2 className="h-4 w-4" />} onClick={() => void saveEncounter()} disabled={saving}>{saving ? "Guardando..." : "Terminar consulta"}</PrimaryButton>
           </div>
@@ -1759,22 +1853,8 @@ function DiagnosisTreatmentTab({ diagnosisPlan, updateDiagnosisPlan, saving, sav
   const [diagnosisOptions, setDiagnosisOptions] = useState<TerminologyRow[]>([]);
   const [searchState, setSearchState] = useState<"idle" | "loading" | "ready" | "starter" | "empty" | "error">("idle");
   const [searchMessage, setSearchMessage] = useState("Busque por codigo CIE-10 o por diagnostico y seleccione una opcion codificada.");
+  const [templateMessage, setTemplateMessage] = useState("");
   const activeQuery = (searchMode === "code" ? codeQuery : textQuery).trim();
-  const normalizeCode = (value: string) => value.toUpperCase().replace(/[^A-Z0-9]/g, "");
-  const normalizeText = (value: string) => value.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
-
-  const localDiagnosisMatches = (query: string, mode: "code" | "diagnosis") => {
-    const normalizedCode = normalizeCode(query);
-    const normalizedText = normalizeText(query);
-    return terminologyRows
-      .filter((row) => {
-        if (row.system !== "CIE-10") return false;
-        const rowCode = normalizeCode(row.code);
-        const rowText = normalizeText(row.display);
-        return mode === "code" ? rowCode.startsWith(normalizedCode) : rowText.includes(normalizedText);
-      })
-      .slice(0, 8);
-  };
 
   const clearSelectedDiagnosis = () => {
     if (!diagnosisPlan.diagnosisCode && !diagnosisPlan.diagnosisDescription) return;
@@ -1786,12 +1866,12 @@ function DiagnosisTreatmentTab({ diagnosisPlan, updateDiagnosisPlan, saving, sav
 
   const updateCodeQuery = (value: string) => {
     setCodeQuery(value);
-    if (normalizeCode(value) !== normalizeCode(diagnosisPlan.diagnosisCode || "")) clearSelectedDiagnosis();
+    if (normalizeCieCode(value) !== normalizeCieCode(diagnosisPlan.diagnosisCode || "")) clearSelectedDiagnosis();
   };
 
   const updateTextQuery = (value: string) => {
     setTextQuery(value);
-    if (normalizeText(value) !== normalizeText(diagnosisPlan.diagnosisDescription || "")) clearSelectedDiagnosis();
+    if (normalizeSearchText(value) !== normalizeSearchText(diagnosisPlan.diagnosisDescription || "")) clearSelectedDiagnosis();
   };
 
   useEffect(() => {
@@ -1803,8 +1883,10 @@ function DiagnosisTreatmentTab({ diagnosisPlan, updateDiagnosisPlan, saving, sav
       return () => { active = false; };
     }
 
-    setSearchState("loading");
-    setSearchMessage("Buscando en catalogo CIE-10...");
+    const starterMatches = localCie10Matches(activeQuery, searchMode, 12);
+    setDiagnosisOptions(starterMatches);
+    setSearchState(starterMatches.length ? "starter" : "loading");
+    setSearchMessage(starterMatches.length ? "Mostrando resultados iniciales mientras se consulta PostgreSQL..." : "Buscando en PostgreSQL CIE-10...");
     apiFetch(`/api/terminology/concepts/search?system=CIE-10&mode=${searchMode}&q=${encodeURIComponent(activeQuery)}&limit=12`)
       .then(async (response) => {
         if (!response.ok) throw new Error("No se pudo consultar el backend de terminologia.");
@@ -1812,30 +1894,23 @@ function DiagnosisTreatmentTab({ diagnosisPlan, updateDiagnosisPlan, saving, sav
       })
       .then((rows) => {
         if (!active || !Array.isArray(rows)) return;
-        const mapped = rows.map((row: RawRecord) => ({
-          system: row.system ?? "CIE-10",
-          code: row.code ?? "",
-          display: row.display ?? row.description ?? "",
-          source: row.source ?? "backend",
-          status: row.is_active === false ? "inactivo" : row.status ?? "activo",
-        })).filter((row: TerminologyRow) => row.code && row.display).slice(0, 12);
-        if (mapped.length) {
-          setDiagnosisOptions(mapped);
+        const mapped = rows.map(mapTerminologyRow).filter((row): row is TerminologyRow => Boolean(row));
+        const merged = mergeTerminologyRows(mapped, starterMatches, 12);
+        if (merged.length) {
+          setDiagnosisOptions(merged);
           setSearchState("ready");
-          setSearchMessage(`${mapped.length} resultado(s) desde PostgreSQL.`);
+          setSearchMessage(mapped.length ? `${mapped.length} resultado(s) desde PostgreSQL. Seleccione un diagnostico para guardar.` : "PostgreSQL no devolvio resultados; se muestran coincidencias iniciales para no detener la atencion.");
           return;
         }
-        const localMatches = localDiagnosisMatches(activeQuery, searchMode);
-        setDiagnosisOptions(localMatches);
-        setSearchState(localMatches.length ? "starter" : "empty");
-        setSearchMessage(localMatches.length ? "La base de datos no devolvio resultados; mostrando catalogo inicial seguro. Actualice CIE-10 desde Terminologia + CDSS para cargar el catalogo completo." : "Sin resultados en la base de datos ni en el catalogo inicial. Actualice o importe CIE-10.");
+        setDiagnosisOptions([]);
+        setSearchState("empty");
+        setSearchMessage("Sin resultados. Revise el codigo/diagnostico o importe el catalogo CIE-10 completo desde Terminologia + CDSS.");
       })
       .catch((error) => {
         if (!active) return;
-        const localMatches = localDiagnosisMatches(activeQuery, searchMode);
-        setDiagnosisOptions(localMatches);
-        setSearchState(localMatches.length ? "starter" : "error");
-        setSearchMessage(localMatches.length ? "No se pudo consultar la base de datos. Mostrando catalogo inicial seguro para no detener la atencion." : error instanceof Error ? error.message : "No se pudo consultar CIE-10.");
+        setDiagnosisOptions(starterMatches);
+        setSearchState(starterMatches.length ? "starter" : "error");
+        setSearchMessage(starterMatches.length ? "No se pudo consultar PostgreSQL ahora; seleccione una coincidencia inicial o revise la URL del API." : error instanceof Error ? error.message : "No se pudo consultar CIE-10.");
       });
     return () => { active = false; };
   }, [activeQuery, searchMode]);
@@ -1850,6 +1925,23 @@ function DiagnosisTreatmentTab({ diagnosisPlan, updateDiagnosisPlan, saving, sav
     setDiagnosisOptions([]);
     setSearchState("ready");
     setSearchMessage(`Seleccionado ${diagnosis.code}. Se guardara como diagnostico codificado.`);
+  };
+
+  const applyPrescriptionTemplate = () => {
+    updateDiagnosisPlan("instructions", "Tomar medicacion segun indicacion. Acudir a emergencia si presenta signos de alarma o empeoramiento.");
+    updateDiagnosisPlan("treatmentPlan", diagnosisPlan.treatmentPlan || "Control medico segun evolucion clinica.");
+    setTemplateMessage("Plantilla de indicaciones insertada. Puede editarla libremente antes de guardar.");
+  };
+
+  const saveInstructionsAsTemplate = () => {
+    const savedTemplates = JSON.parse(localStorage.getItem("delmatPrescriptionTemplates") || "[]") as string[];
+    const template = diagnosisPlan.instructions.trim();
+    if (!template) {
+      setTemplateMessage("Escriba instrucciones medicas antes de guardarlas como plantilla.");
+      return;
+    }
+    localStorage.setItem("delmatPrescriptionTemplates", JSON.stringify([...savedTemplates, template]));
+    setTemplateMessage("Plantilla guardada localmente para reutilizarla en esta estacion.");
   };
 
   return (
@@ -1890,17 +1982,17 @@ function DiagnosisTreatmentTab({ diagnosisPlan, updateDiagnosisPlan, saving, sav
           </Field>
           <Field label="Sustento clinico"><TextArea value={diagnosisPlan.diagnosisNotes || ""} onChange={(event) => updateDiagnosisPlan("diagnosisNotes", event.target.value)} placeholder="Impresion clinica, diferenciales y sustento del diagnostico seleccionado." /></Field>
           <div className="grid gap-4 xl:grid-cols-2">
-            <ClinicalMiniPanel title="Solicitudes de laboratorio e imagenes" action={<><Printer className="h-4 w-4" /><Send className="h-4 w-4" /></>}>
+            <ClinicalMiniPanel title="Solicitudes de laboratorio e imagenes">
               <Input value={diagnosisPlan.labs} onChange={(event) => updateDiagnosisPlan("labs", event.target.value)} placeholder="Estudios de laboratorio separados por coma" />
               <Input value={diagnosisPlan.imaging} onChange={(event) => updateDiagnosisPlan("imaging", event.target.value)} placeholder="Estudios de imagenologia" />
             </ClinicalMiniPanel>
-            <ClinicalMiniPanel title="Procedimientos" action={<Printer className="h-4 w-4" />}>
+            <ClinicalMiniPanel title="Procedimientos">
               <Input value={diagnosisPlan.procedures} onChange={(event) => updateDiagnosisPlan("procedures", event.target.value)} placeholder="Procedimientos" />
             </ClinicalMiniPanel>
           </div>
         </div>
       </Card>
-      <Card title="Receta de medicamentos" action={<div className="flex gap-3 text-brand-600"><Printer className="h-4 w-4" /><Send className="h-4 w-4" /><FileText className="h-4 w-4" /><Settings className="h-4 w-4" /></div>}>
+      <Card title="Receta de medicamentos" action={<SecondaryButton icon={<Printer className="h-4 w-4" />} onClick={() => window.print()}>Imprimir</SecondaryButton>}>
         <div className="grid gap-4 p-5">
           <div className="grid gap-3 md:grid-cols-3">
             <Field label="Medicamento"><Input value={diagnosisPlan.medicationName} onChange={(event) => updateDiagnosisPlan("medicationName", event.target.value)} placeholder="Medicamentos" /></Field>
@@ -1908,16 +2000,17 @@ function DiagnosisTreatmentTab({ diagnosisPlan, updateDiagnosisPlan, saving, sav
             <Field label="Frecuencia"><Input value={diagnosisPlan.medicationFrequency} onChange={(event) => updateDiagnosisPlan("medicationFrequency", event.target.value)} placeholder="Cada 8 horas" /></Field>
           </div>
           <div className="rounded-lg border border-slate-200">
-            <div className="flex items-center justify-between border-b border-slate-200 px-3 py-2 text-xs font-bold uppercase text-slate-600">Instrucciones medicas<button className="text-brand-600">Plantillas</button></div>
+            <div className="flex items-center justify-between border-b border-slate-200 px-3 py-2 text-xs font-bold uppercase text-slate-600">Instrucciones medicas<button type="button" onClick={applyPrescriptionTemplate} className="text-brand-600">Plantillas</button></div>
             <EditorToolbar />
             <TextArea className="min-h-32 rounded-none border-0 focus:ring-0" value={diagnosisPlan.instructions} onChange={(event) => updateDiagnosisPlan("instructions", event.target.value)} placeholder="Empieza a escribir..." />
             <div className="flex items-center justify-between border-t border-slate-100 px-3 py-2">
-              <button className="text-xs font-bold uppercase text-brand-600">+ Agregar como plantilla</button>
+              <button type="button" onClick={saveInstructionsAsTemplate} className="text-xs font-bold uppercase text-brand-600">+ Agregar como plantilla</button>
               <SecondaryButton icon={<Save className="h-4 w-4" />} onClick={() => void saveEncounter()} disabled={saving}>{saving ? "Guardando..." : "Guardar"}</SecondaryButton>
             </div>
           </div>
+          {templateMessage && <div className="rounded-lg border border-brand-100 bg-brand-50 p-3 text-sm text-brand-800">{templateMessage}</div>}
           <div className="rounded-lg border border-slate-200">
-            <div className="flex items-center justify-between border-b border-slate-200 px-3 py-2 text-xs font-bold uppercase text-slate-600">Plan de tratamiento<div className="flex gap-3 text-brand-600"><Printer className="h-4 w-4" /><Send className="h-4 w-4" /><FileText className="h-4 w-4" /></div></div>
+            <div className="flex items-center justify-between border-b border-slate-200 px-3 py-2 text-xs font-bold uppercase text-slate-600">Plan de tratamiento</div>
             <EditorToolbar />
             <TextArea className="min-h-32 rounded-none border-0 focus:ring-0" value={diagnosisPlan.treatmentPlan} onChange={(event) => updateDiagnosisPlan("treatmentPlan", event.target.value)} placeholder="Empieza a escribir..." />
             <div className="flex justify-end border-t border-slate-100 px-3 py-2">
@@ -2047,14 +2140,22 @@ function ConsultationsView({ openPanel, goTo, selectPatient }: { openPanel: (pan
   );
 }
 
-function ImagingAiView({ patients, studies, onReload, notify }: { patients: Patient[]; studies: ImagingStudyRow[]; onReload: () => Promise<void>; notify: (notice: AppNotice) => void }) {
+function ImagingAiView({ patients, providers, studies, currentUser, onReload, notify }: { patients: Patient[]; providers: Provider[]; studies: ImagingStudyRow[]; currentUser: CurrentUser | null; onReload: () => Promise<void>; notify: (notice: AppNotice) => void }) {
   const [selectedPatientId, setSelectedPatientId] = useState(String(patients[0]?.id ?? 1));
+  const [selectedProviderId, setSelectedProviderId] = useState(String(currentUser?.id ?? providers[0]?.id ?? ""));
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [modality, setModality] = useState("DX");
   const [description, setDescription] = useState("Estudio de imagen");
   const [selectedStudyId, setSelectedStudyId] = useState<number | null>(studies[0]?.id ?? null);
+  const [lastAnalysisId, setLastAnalysisId] = useState<number | null>(null);
   const [busy, setBusy] = useState(false);
   const selectedStudy = studies.find((study) => study.id === selectedStudyId) ?? studies[0];
+  const responsibleUserId = Number(selectedProviderId || currentUser?.id || providers[0]?.id || 0);
+
+  useEffect(() => {
+    if (selectedProviderId && providers.some((provider) => provider.id === selectedProviderId)) return;
+    setSelectedProviderId(String(currentUser?.id ?? providers[0]?.id ?? ""));
+  }, [currentUser?.id, providers, selectedProviderId]);
 
   const syncOrthanc = async () => {
     setBusy(true);
@@ -2076,13 +2177,17 @@ function ImagingAiView({ patients, studies, onReload, notify }: { patients: Pati
       notify({ tone: "warn", message: "Seleccione un archivo DICOM, imagen o PDF antes de subir el estudio." });
       return;
     }
+    if (!responsibleUserId) {
+      notify({ tone: "warn", message: "Seleccione el profesional responsable antes de subir el estudio." });
+      return;
+    }
     setBusy(true);
     try {
       const body = new FormData();
       body.append("file", selectedFile);
       body.append("patient_id", selectedPatientId);
-      body.append("uploaded_by_id", "1");
-      body.append("provider_id", "1");
+      body.append("uploaded_by_id", String(responsibleUserId));
+      body.append("provider_id", String(responsibleUserId));
       body.append("modality", modality);
       body.append("study_description", description);
       const response = await apiFetch("/api/imaging/studies/upload", { method: "POST", body });
@@ -2102,22 +2207,58 @@ function ImagingAiView({ patients, studies, onReload, notify }: { patients: Pati
       notify({ tone: "warn", message: "No hay estudio seleccionado para analizar." });
       return;
     }
+    if (!responsibleUserId) {
+      notify({ tone: "warn", message: "Seleccione el profesional responsable antes de analizar." });
+      return;
+    }
     setBusy(true);
     try {
       const response = await apiFetch(`/api/imaging/studies/${selectedStudy.id}/analyze`, {
         method: "POST",
         body: JSON.stringify({
-          requested_by_id: 1,
+          requested_by_id: responsibleUserId,
           prompt: "Generar preinforme radiologico no validado usando solo metadata desidentificada.",
           model_name: "MedGemma",
           model_version: "configured-endpoint",
         }),
       });
-      if (!response.ok) throw new Error("No se pudo analizar estudio");
-      notify({ tone: "ok", message: "Preinforme IA no validado creado. Requiere revision y firma medica manual." });
+      await requireOk(response, "No se pudo analizar estudio");
+      const analysis = await response.json();
+      setLastAnalysisId(Number(analysis.id));
+      const safeMode = analysis.status === "borrador" && String(analysis.result_text ?? "").toLowerCase().includes("requiere configurar");
+      notify({ tone: safeMode ? "warn" : "ok", message: "Preinforme IA no validado creado. Requiere revision y firma medica manual." });
       await onReload();
-    } catch {
-      notify({ tone: "error", message: "Analisis IA no disponible. Configure MEDGEMMA_ENDPOINT o AI Gateway en Integraciones." });
+    } catch (error) {
+      notify({ tone: "error", message: error instanceof Error ? error.message : "Analisis IA no disponible. Configure MEDGEMMA_ENDPOINT o AI Gateway en Integraciones." });
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const reviewLastAnalysis = async () => {
+    if (!lastAnalysisId) {
+      notify({ tone: "warn", message: "Primero ejecute un analisis IA para generar un borrador revisable." });
+      return;
+    }
+    if (!responsibleUserId) {
+      notify({ tone: "warn", message: "Seleccione el profesional que revisa el borrador IA." });
+      return;
+    }
+    setBusy(true);
+    try {
+      const response = await apiFetch(`/api/imaging/ai-analyses/${lastAnalysisId}/review`, {
+        method: "POST",
+        body: JSON.stringify({
+          reviewed_by_id: responsibleUserId,
+          status: "aceptado",
+          physician_notes: "Borrador IA aceptado como preinforme revisado; no equivale a firma automatica.",
+        }),
+      });
+      await requireOk(response, "No se pudo revisar el borrador IA");
+      notify({ tone: "ok", message: "Borrador IA revisado. La firma medica final sigue siendo manual." });
+      await onReload();
+    } catch (error) {
+      notify({ tone: "error", message: error instanceof Error ? error.message : "No se pudo revisar el borrador IA." });
     } finally {
       setBusy(false);
     }
@@ -2136,10 +2277,15 @@ function ImagingAiView({ patients, studies, onReload, notify }: { patients: Pati
       </div>
 
       <Card title="Carga manual garantizada">
-        <div className="grid gap-4 p-5 md:grid-cols-[1fr_150px_1fr_180px] md:items-end">
+        <div className="grid gap-4 p-5 md:grid-cols-[1fr_1fr_120px_1fr_180px] md:items-end">
           <Field label="Paciente">
             <select value={selectedPatientId} onChange={(event) => setSelectedPatientId(event.target.value)} className="h-10 rounded-md border border-slate-300 bg-white px-3 text-sm text-slate-900">
               {patients.map((patient) => <option key={patient.id} value={patient.id}>{patient.name}</option>)}
+            </select>
+          </Field>
+          <Field label="Profesional">
+            <select value={selectedProviderId} onChange={(event) => setSelectedProviderId(event.target.value)} className="h-10 rounded-md border border-slate-300 bg-white px-3 text-sm text-slate-900">
+              {providers.map((provider) => <option key={provider.id} value={provider.id}>{provider.name} - {provider.specialty}</option>)}
             </select>
           </Field>
           <Field label="Modalidad"><Input value={modality} onChange={(event) => setModality(event.target.value)} placeholder="DX, CT, MR" /></Field>
@@ -2192,7 +2338,7 @@ function ImagingAiView({ patients, studies, onReload, notify }: { patients: Pati
               <p className="text-slate-600">El análisis requiere MEDGEMMA_ENDPOINT o AI Gateway configurado; sin credenciales queda pendiente y no genera hallazgos ficticios.</p>
               <div className="flex flex-wrap gap-2">
                 <PrimaryButton icon={<Activity className="h-4 w-4" />} onClick={() => void analyzeStudy()} disabled={busy || !selectedStudy}>{busy ? "Procesando..." : "Analizar con IA"}</PrimaryButton>
-                <SecondaryButton icon={<CheckCircle2 className="h-4 w-4" />} onClick={() => notify({ tone: "warn", message: "Para aceptar un borrador primero abra el analisis en /api/imaging/ai-analyses/{id}/review desde el informe generado." })}>Aceptar borrador</SecondaryButton>
+                <SecondaryButton icon={<CheckCircle2 className="h-4 w-4" />} onClick={() => void reviewLastAnalysis()} disabled={busy || !lastAnalysisId}>Aceptar borrador</SecondaryButton>
                 <SecondaryButton icon={<FileText className="h-4 w-4" />} onClick={() => window.print()}>Imprimir informe</SecondaryButton>
               </div>
             </div>
@@ -2452,10 +2598,10 @@ function BedsView({ beds }: { beds: BedRow[] }) {
   );
 }
 
-function ReportsView() {
+function ReportsView({ onExport }: { onExport: () => void }) {
   return (
     <div className="grid gap-6">
-      <PageHeader title="Reportes" subtitle="Descargas por periodo, sede, profesional, especialidad y servicio." action={<PrimaryButton icon={<Download className="h-4 w-4" />} onClick={() => window.print()}>Exportar</PrimaryButton>} />
+      <PageHeader title="Reportes" subtitle="Descargas por periodo, sede, profesional, especialidad y servicio." action={<PrimaryButton icon={<Download className="h-4 w-4" />} onClick={onExport}>Exportar CSV</PrimaryButton>} />
       <div className="grid gap-4 md:grid-cols-3">
         {["Ingresos por profesional", "Citas por estado", "Diagnosticos frecuentes", "Productividad por sede", "Inventario valorizado", "Auditoria clinica"].map((report) => (
           <Card key={report} className="p-5">
@@ -2518,21 +2664,27 @@ function ClinicalTemplatesView({ templates, onCreateTemplate }: { templates: Cli
 
 function TerminologyCdssView() {
   const [query, setQuery] = useState("M62.4");
+  const [mode, setMode] = useState<"code" | "diagnosis">("code");
   const [rows, setRows] = useState<TerminologyRow[]>(terminologyRows);
   const [status, setStatus] = useState("Catalogo local inicial; busqueda consulta /api/terminology/concepts/search.");
   const [catalogUrl, setCatalogUrl] = useState(DEFAULT_CIE10_IMPORT_URL);
   const [importingUrl, setImportingUrl] = useState(false);
+  const [safetyStatus, setSafetyStatus] = useState("Prueba lista: paciente demo con alergia a penicilina + amoxicilina.");
 
   const searchTerminology = async () => {
+    const localMatches = localCie10Matches(query, mode, 20);
+    setRows(localMatches.length ? localMatches : terminologyRows);
+    setStatus(localMatches.length ? "Coincidencias iniciales cargadas; consultando PostgreSQL..." : "Consultando PostgreSQL...");
     try {
-      const response = await apiFetch(`/api/terminology/concepts/search?system=CIE-10&mode=all&q=${encodeURIComponent(query)}`);
+      const response = await apiFetch(`/api/terminology/concepts/search?system=CIE-10&mode=${mode}&q=${encodeURIComponent(query)}&limit=20`);
       await requireOk(response, "No se pudo buscar CIE-10");
       const payload = await response.json();
-      const mapped = Array.isArray(payload) ? payload.map((row: RawRecord) => ({ system: row.system ?? "CIE-10", code: row.code ?? "", display: row.display ?? "", source: row.source ?? "backend", status: row.is_active === false ? "inactivo" : "activo" })) : [];
-      setRows(mapped.length ? mapped : terminologyRows);
-      setStatus(mapped.length ? `Resultados CIE-10 para "${query}"` : "Sin resultados en backend. Actualice el catalogo o importe CSV.");
+      const mapped = Array.isArray(payload) ? payload.map(mapTerminologyRow).filter((row): row is TerminologyRow => Boolean(row)) : [];
+      const merged = mergeTerminologyRows(mapped, localMatches, 20);
+      setRows(merged.length ? merged : terminologyRows);
+      setStatus(merged.length ? `Resultados CIE-10 para "${query}" (${mapped.length} desde PostgreSQL).` : "Sin resultados. Actualice el catalogo o importe CSV.");
     } catch (error) {
-      setStatus(error instanceof Error ? error.message : "No se pudo consultar terminologia.");
+      setStatus(localMatches.length ? "No se pudo consultar PostgreSQL; se muestran coincidencias iniciales." : error instanceof Error ? error.message : "No se pudo consultar terminologia.");
     }
   };
 
@@ -2572,12 +2724,30 @@ function TerminologyCdssView() {
     }
   };
 
+  const validateSafety = async () => {
+    try {
+      const response = await apiFetch("/api/cdss/evaluate-prescription", {
+        method: "POST",
+        body: JSON.stringify({ patient_id: 1, medication_name: "Amoxicilina 500 mg", ingredient: "amoxicilina" }),
+      });
+      await requireOk(response, "No se pudo validar receta");
+      const payload = await response.json();
+      setSafetyStatus(payload.allowed === false ? `Alerta activa: ${payload.alerts?.[0]?.message ?? "requiere revision clinica."}` : "Receta permitida sin alertas criticas.");
+    } catch (error) {
+      setSafetyStatus(error instanceof Error ? error.message : "No se pudo validar seguridad de receta.");
+    }
+  };
+
   return (
     <div className="grid gap-6">
       <PageHeader title="Terminologia + CDSS" subtitle="CIE-10, SNOMED CT, RxNorm/OpenFDA y alertas clinicas antes de firmar recetas." action={<div className="flex flex-wrap gap-2"><SecondaryButton icon={<Search className="h-4 w-4" />} onClick={() => void searchTerminology()}>Buscar CIE-10</SecondaryButton><SecondaryButton icon={<Download className="h-4 w-4" />} onClick={() => void importFromUrl()} disabled={importingUrl}>{importingUrl ? "Actualizando..." : "Importar/Actualizar CIE-10"}</SecondaryButton><label className="inline-flex h-10 cursor-pointer items-center gap-2 rounded-md border border-slate-300 bg-white px-4 text-sm font-semibold text-slate-700 shadow-sm transition hover:bg-slate-50"><Upload className="h-4 w-4" />Importar CSV<input type="file" accept=".csv,text/csv" className="sr-only" onChange={importCsv} /></label></div>} />
       <Card className="p-4">
+        <div className="mb-3 inline-flex w-fit rounded-md border border-slate-200 bg-slate-50 p-1">
+          <button type="button" onClick={() => setMode("code")} className={cx("rounded px-3 py-2 text-sm font-semibold", mode === "code" ? "bg-brand-600 text-white shadow-sm" : "text-slate-600 hover:text-brand-700")}>Por codigo</button>
+          <button type="button" onClick={() => setMode("diagnosis")} className={cx("rounded px-3 py-2 text-sm font-semibold", mode === "diagnosis" ? "bg-brand-600 text-white shadow-sm" : "text-slate-600 hover:text-brand-700")}>Por diagnostico</button>
+        </div>
         <div className="grid gap-3 md:grid-cols-[1fr_auto]">
-          <Input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Buscar por codigo o diagnostico: J02.9, faringitis, diabetes..." />
+          <Input value={query} onChange={(event) => setQuery(event.target.value)} placeholder={mode === "code" ? "Buscar por codigo: M62.4, M624, J09, J029" : "Buscar por diagnostico: contractura, gripe, faringitis"} />
           <PrimaryButton icon={<Search className="h-4 w-4" />} onClick={() => void searchTerminology()}>Buscar</PrimaryButton>
         </div>
         <div className="mt-3 grid gap-2">
@@ -2601,7 +2771,8 @@ function TerminologyCdssView() {
             </div>
             <InfoRow label="Endpoint" value="/api/cdss/evaluate-prescription" />
             <InfoRow label="Accion" value="warn_require_justification" />
-            <PrimaryButton icon={<ShieldCheck className="h-4 w-4" />}>Validar receta</PrimaryButton>
+            <div className="rounded-lg border border-slate-200 bg-white p-3 text-slate-700">{safetyStatus}</div>
+            <PrimaryButton icon={<ShieldCheck className="h-4 w-4" />} onClick={() => void validateSafety()}>Validar receta</PrimaryButton>
           </div>
         </Card>
       </div>
@@ -2610,9 +2781,33 @@ function TerminologyCdssView() {
 }
 
 function AiRuntimeView({ rows }: { rows: AiRuntimeRow[] }) {
+  const [checking, setChecking] = useState(false);
+  const [status, setStatus] = useState<AppNotice | null>(null);
+
+  const testGateway = async () => {
+    setChecking(true);
+    try {
+      const response = await apiFetch("/api/ai-runtime/health");
+      await requireOk(response, "No se pudo verificar IA");
+      const payload = await response.json();
+      setStatus({
+        tone: ["configured", "connected"].includes(payload.status) ? "ok" : "warn",
+        message: payload.message || "Estado de IA recibido.",
+      });
+    } catch (error) {
+      setStatus({
+        tone: "warn",
+        message: error instanceof Error ? `${error.message}. DelMat sigue operativo; configure MEDGEMMA_ENDPOINT o ai_gateway para IA real.` : "IA no verificada. DelMat sigue operativo sin bloquear el registro clinico.",
+      });
+    } finally {
+      setChecking(false);
+    }
+  };
+
   return (
     <div className="grid gap-6">
-      <PageHeader title="IA, SSO y sincronizacion" subtitle="Programas y servicios recomendados para ejecutar IA medica sin exponer datos identificables." action={<SecondaryButton icon={<Activity className="h-4 w-4" />}>Probar AI Gateway</SecondaryButton>} />
+      <PageHeader title="IA, SSO y sincronizacion" subtitle="Programas y servicios recomendados para ejecutar IA medica sin exponer datos identificables." action={<SecondaryButton icon={<Activity className="h-4 w-4" />} onClick={() => void testGateway()} disabled={checking}>{checking ? "Verificando..." : "Probar AI Gateway"}</SecondaryButton>} />
+      <NoticeBanner notice={status} />
       <div className="grid gap-4 md:grid-cols-4">
         <StatCard label="AI Gateway" value="8010" trend="FastAPI seguro" accent="bg-emerald-50 text-emerald-700" icon={<Activity className="h-5 w-5" />} />
         <StatCard label="Keycloak" value="8080" trend="OIDC/SSO" accent="bg-brand-50 text-brand-700" icon={<Lock className="h-5 w-5" />} />
@@ -2738,6 +2933,8 @@ function SettingsView() {
   const [apiBaseUrl, setApiBaseUrl] = useState(resolveApiBaseUrl());
   const [logoPreview, setLogoPreview] = useState(defaultAdvancedSettings.general.logo_url);
   const [saveStatus, setSaveStatus] = useState("Sin cambios guardados en esta sesion");
+  const [apiHealthMessage, setApiHealthMessage] = useState("API no verificada");
+  const [sectionStatus, setSectionStatus] = useState<Record<SettingsTab, string>>({ clinic: "sin cambios", staff: "sin cambios", clinical: "sin cambios", agenda: "sin cambios", billing: "sin cambios", integrations: "sin cambios" });
   const [loading, setLoading] = useState(false);
 
   useEffect(() => {
@@ -2751,8 +2948,7 @@ function SettingsView() {
         setLogoPreview(merged.general.logo_url || LOGO_HORIZONTAL);
         const remoteApiBase = merged.integrations.api_base_url || merged.general.api_base_url || apiBaseUrl;
         setApiBaseUrl(remoteApiBase);
-        localStorage.setItem("delmatApiBaseUrl", remoteApiBase);
-        setSaveStatus("Configuracion cargada desde backend");
+        setSaveStatus("Configuracion cargada desde backend. Valide la API antes de guardarla como URL activa local.");
       })
       .catch(() => setSaveStatus("Modo local: no se pudo cargar /api/settings"));
     return () => { active = false; };
@@ -2830,19 +3026,21 @@ function SettingsView() {
 
   const persistSettings = async (showMessage = true) => {
     setLoading(true);
+    setSectionStatus((current) => ({ ...current, [settingsTab]: "guardando" }));
     const payload: AdvancedSettings = {
       ...settings,
       general: { ...settings.general, api_base_url: apiBaseUrl },
       integrations: { ...settings.integrations, api_base_url: apiBaseUrl },
     };
     try {
-      localStorage.setItem("delmatApiBaseUrl", apiBaseUrl);
       const response = await apiFetch("/api/settings", { method: "PATCH", body: JSON.stringify(payload) }, apiBaseUrl);
       if (!response.ok) throw new Error("No se pudo guardar");
       const saved = await response.json();
       setSettings(mergeAdvancedSettings(saved));
+      setSectionStatus((current) => ({ ...current, [settingsTab]: "guardado" }));
       if (showMessage) setSaveStatus("Cambios guardados en backend");
     } catch {
+      setSectionStatus((current) => ({ ...current, [settingsTab]: "error" }));
       if (showMessage) setSaveStatus("No se pudo conectar al backend; cambios se mantienen en pantalla");
     } finally {
       setLoading(false);
@@ -2857,8 +3055,8 @@ function SettingsView() {
     formData.append("file", file);
     formData.append("organization_id", "1");
     try {
-      const response = await fetch(`${apiBaseUrl.replace(/\/$/, "")}/api/settings/logo`, { method: "POST", body: formData });
-      if (!response.ok) throw new Error("No se pudo subir logo");
+      const response = await apiFetch("/api/settings/logo", { method: "POST", body: formData }, apiBaseUrl);
+      await requireOk(response, "No se pudo subir logo");
       const payload = await response.json();
       if (payload.logo_url) updateGeneral("logo_url", payload.logo_url);
       setSaveStatus("Logo subido al backend");
@@ -2894,6 +3092,27 @@ function SettingsView() {
     } catch {
       setSaveStatus("No se pudo probar Google Calendar; revise credenciales y backend.");
     }
+  };
+
+  const testApiBase = async () => {
+    const result = await checkApiHealth(apiBaseUrl);
+    setApiHealthMessage(result.ok ? `API validada: ${result.baseUrl || "/api local"}` : `API no responde: ${result.message}`);
+    setSaveStatus(result.ok ? "API responde. Puede guardarla como URL activa." : "No se guardo la API porque fallo /health.");
+  };
+
+  const useLocalApi = async () => {
+    clearStoredApiBaseUrl();
+    setApiBaseUrl(LOCAL_API_BASE_URL);
+    const result = await checkApiHealth(LOCAL_API_BASE_URL);
+    if (result.ok) setStoredApiBaseUrl(LOCAL_API_BASE_URL);
+    setApiHealthMessage(result.ok ? "API local 127.0.0.1:8000 activa" : "API local no responde. Inicie FastAPI con scripts/run-backend.ps1.");
+    setSaveStatus(result.ok ? "API local validada y guardada localmente." : "API local seleccionada, pendiente de arrancar backend.");
+  };
+
+  const saveValidatedApi = async () => {
+    const result = await validateAndStoreApiBaseUrl(apiBaseUrl);
+    setApiHealthMessage(result.ok ? `API guardada: ${result.baseUrl || "/api local"}` : `No se guardo: ${result.message}`);
+    setSaveStatus(result.ok ? "URL API validada y guardada localmente." : "No se guardo una URL que no responde.");
   };
 
   const renderClinicSettingsPanel = () => {
@@ -3113,7 +3332,7 @@ function SettingsView() {
         </div>
       </div>
       <div className="rounded-lg border border-slate-200 bg-brand-50 px-4 py-3 text-sm text-brand-900">
-        API activa: <strong>{apiBaseUrl}</strong> · {saveStatus}
+        API configurada: <strong>{apiBaseUrl || "/api proxy local"}</strong> · {apiHealthMessage} · Estado de seccion {settingsTab}: <strong>{sectionStatus[settingsTab]}</strong> · {saveStatus}
       </div>
 
       {settingsTab === "clinic" && renderClinicSettingsPanel()}
@@ -3228,7 +3447,11 @@ function SettingsView() {
           <Card title="API base y modulos">
             <div className="grid gap-4 p-5 md:grid-cols-[1fr_auto] md:items-end">
               <Field label="URL base del API"><Input value={apiBaseUrl} onChange={(e) => setApiBaseUrl(e.target.value)} /></Field>
-              <SecondaryButton icon={<CheckCircle2 className="h-4 w-4" />} onClick={() => { localStorage.setItem("delmatApiBaseUrl", apiBaseUrl); setSaveStatus("URL API guardada localmente"); }}>Usar URL</SecondaryButton>
+              <div className="flex flex-wrap gap-2">
+                <SecondaryButton icon={<Activity className="h-4 w-4" />} onClick={() => void testApiBase()}>Probar API</SecondaryButton>
+                <SecondaryButton icon={<Home className="h-4 w-4" />} onClick={() => void useLocalApi()}>Usar API local</SecondaryButton>
+                <PrimaryButton icon={<CheckCircle2 className="h-4 w-4" />} onClick={() => void saveValidatedApi()}>Guardar API validada</PrimaryButton>
+              </div>
             </div>
             <div className="flex flex-wrap gap-3 border-t border-slate-100 p-5">{Object.entries(settings.modules).map(([module, enabled]) => <Toggle key={module} checked={enabled} label={module} onChange={(checked) => setSettings((c) => ({ ...c, modules: { ...c.modules, [module]: checked } }))} />)}</div>
           </Card>
@@ -3637,6 +3860,86 @@ function SupportView({ tickets, onCreateTicket }: { tickets: RawRecord[]; onCrea
           <SimpleList rows={["Manual de agenda", "Guia de historia clinica", "Facturacion y cierre de caja", "Teleconsulta y consentimiento"]} />
         </Card>
       </div>
+    </div>
+  );
+}
+
+function HelpAgent({ goTo, notify }: { goTo: (view: ViewKey) => void; notify: (notice: AppNotice) => void }) {
+  const [open, setOpen] = useState(false);
+  const [loading, setLoading] = useState(false);
+  const [diagnostics, setDiagnostics] = useState<SystemDiagnostics | null>(null);
+
+  const runDiagnostics = async () => {
+    setLoading(true);
+    try {
+      const response = await apiFetch("/api/system/diagnostics");
+      await requireOk(response, "No se pudo diagnosticar el sistema");
+      const payload = await response.json();
+      setDiagnostics(payload);
+      notify({ tone: "ok", message: "Diagnostico del sistema actualizado." });
+    } catch (error) {
+      setDiagnostics({
+        issues: [{
+          severity: "error",
+          code: "api_unreachable",
+          message: error instanceof Error ? error.message : "API no responde. Pruebe API local o revise FastAPI.",
+          action: "settings:integrations",
+        }],
+      });
+      notify({ tone: "warn", message: "El agente detecto que el API no responde. Revise Configuracion > Integraciones." });
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const executeAction = (action?: string) => {
+    if (!action) return;
+    if (action.startsWith("settings")) goTo("settings");
+    else if (action === "terminology") goTo("terminology");
+    else if (action === "aiRuntime") goTo("aiRuntime");
+    else if (action === "imagingAi") goTo("imagingAi");
+    else goTo("support");
+    setOpen(false);
+  };
+
+  const issues = diagnostics?.issues ?? [];
+
+  return (
+    <div className="fixed bottom-5 right-5 z-50">
+      {open && (
+        <div className="mb-3 w-[min(420px,calc(100vw-2rem))] overflow-hidden rounded-lg border border-slate-200 bg-white shadow-2xl">
+          <div className="flex items-center justify-between border-b border-slate-100 px-4 py-3">
+            <div>
+              <p className="font-bold text-slate-900">Agente de ayuda DelMat</p>
+              <p className="text-xs text-slate-500">Diagnostico real de API, CIE-10, Google, IA y PACS.</p>
+            </div>
+            <button className="rounded-md border border-slate-200 p-2 text-slate-500 hover:bg-slate-50" onClick={() => setOpen(false)}><X className="h-4 w-4" /></button>
+          </div>
+          <div className="grid max-h-[520px] gap-3 overflow-auto p-4">
+            <SecondaryButton icon={<Activity className="h-4 w-4" />} onClick={() => void runDiagnostics()} disabled={loading}>{loading ? "Revisando..." : "Ejecutar diagnostico"}</SecondaryButton>
+            {diagnostics && (
+              <div className="grid gap-2 rounded-lg border border-slate-200 p-3 text-sm">
+                <InfoRow label="API" value={diagnostics.api?.status ?? "sin respuesta"} />
+                <InfoRow label="CIE-10" value={`${diagnostics.terminology?.cie10_count ?? 0} codigos`} />
+                <InfoRow label="AI Gateway" value={String(diagnostics.ai_gateway?.status ?? "sin verificar")} />
+                <InfoRow label="Orthanc" value={String(diagnostics.orthanc?.status ?? "pendiente")} />
+              </div>
+            )}
+            <div className="grid gap-2">
+              {(issues.length ? issues : [{ severity: "info", code: "no_issues", message: "Sin alertas criticas. Ejecute diagnostico para refrescar.", action: "support" }]).map((issue) => (
+                <div key={issue.code} className={cx("rounded-lg border p-3 text-sm", issue.severity === "error" ? "border-rose-200 bg-rose-50 text-rose-800" : issue.severity === "warn" ? "border-amber-200 bg-amber-50 text-amber-900" : "border-slate-200 bg-slate-50 text-slate-700")}>
+                  <p className="font-semibold">{issue.code}</p>
+                  <p className="mt-1">{issue.message}</p>
+                  {issue.action && <button className="mt-2 text-sm font-semibold text-brand-700 hover:underline" onClick={() => executeAction(issue.action)}>Ir a corregir</button>}
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
+      <button className="flex h-12 items-center gap-2 rounded-full bg-brand-700 px-4 font-semibold text-white shadow-lg transition hover:bg-brand-800" onClick={() => { setOpen((value) => !value); if (!open && !diagnostics) void runDiagnostics(); }}>
+        <MessageCircle className="h-5 w-5" /> Ayuda
+      </button>
     </div>
   );
 }
@@ -4052,6 +4355,7 @@ function NoteForm({ patients, providers, saving, onSubmit }: { patients: Patient
 
 function App() {
   const [authenticated, setAuthenticated] = useState(Boolean(localStorage.getItem("delmatAccessToken")));
+  const [currentUser, setCurrentUser] = useState<CurrentUser | null>(getStoredCurrentUser());
   const [loginLoading, setLoginLoading] = useState(false);
   const [panelSaving, setPanelSaving] = useState(false);
   const [notice, setNotice] = useState<AppNotice | null>(null);
@@ -4084,6 +4388,7 @@ function App() {
   const selectedPatient = useMemo(() => patientRows.find((patient) => patient.id === selectedPatientId) ?? patientRows[0] ?? patients[0], [patientRows, selectedPatientId]);
   const editingPatient = useMemo(() => patientRows.find((patient) => patient.id === editingPatientId), [patientRows, editingPatientId]);
   const selectedPatientNotes = useMemo(() => clinicalNoteRows.filter((note) => note.patientId === selectedPatient.id), [clinicalNoteRows, selectedPatient.id]);
+  const responsibleUserId = currentUser?.id || Number(providerRows[0]?.id) || 1;
 
   const loadCoreData = async () => {
     try {
@@ -4234,6 +4539,11 @@ function App() {
       if (!response.ok) throw new Error("Credenciales invalidas");
       const payload = await response.json();
       localStorage.setItem("delmatAccessToken", payload.access_token);
+      const mappedUser = mapCurrentUser(payload.user);
+      if (mappedUser) {
+        localStorage.setItem("delmatCurrentUser", JSON.stringify(mappedUser));
+        setCurrentUser(mappedUser);
+      }
       setAuthenticated(true);
       setNotice({ tone: "ok", message: `Sesion iniciada como ${payload.user?.full_name ?? email}` });
     } catch {
@@ -4275,7 +4585,7 @@ function App() {
     if (!(photoFile instanceof File)) return null;
     const body = new FormData();
     body.append("file", photoFile);
-    body.append("uploaded_by_id", "1");
+    if (responsibleUserId) body.append("uploaded_by_id", String(responsibleUserId));
     const response = await apiFetch(`/api/patients/${patientId}/photo`, { method: "POST", body });
     await requireOk(response, "No se pudo subir la foto del paciente");
     const payload = await response.json();
@@ -4355,7 +4665,7 @@ function App() {
       method: "POST",
       body: JSON.stringify({
         patient_id: Number(payload.patientId),
-        provider_id: Number(payload.providerId || 1),
+        provider_id: Number(payload.providerId || responsibleUserId),
         note_type: payload.noteType || "evolucion",
         content: payload.content,
         rich_text: {
@@ -4409,7 +4719,7 @@ function App() {
     try {
       const response = await apiFetch("/api/consultations", {
         method: "POST",
-        body: JSON.stringify({ patient_id: id, provider_id: 1, status: "en_atencion", chief_complaint: "Consulta iniciada desde pacientes" }),
+        body: JSON.stringify({ patient_id: id, provider_id: responsibleUserId, status: "en_atencion", chief_complaint: "Consulta iniciada desde pacientes" }),
       });
       if (!response.ok) throw new Error("No se pudo iniciar consulta");
       setNotice({ tone: "ok", message: "Consulta iniciada y vinculada al paciente." });
@@ -4480,7 +4790,7 @@ function App() {
       method: "POST",
       body: JSON.stringify({
         branch_id: 1,
-        opened_by_id: 1,
+        opened_by_id: responsibleUserId,
         status: "abierta",
         opening_amount: 0,
         expected_amount: paymentRows.reduce((total, payment) => total + Number(payment.amount ?? 0), 0),
@@ -4498,7 +4808,7 @@ function App() {
         patient_id: Number(payment?.patient_id ?? selectedPatient.id),
         payment_id: payment?.id ? Number(payment.id) : null,
         cash_session_id: cashSessionRows[0]?.id ? Number(cashSessionRows[0].id) : null,
-        requested_by_id: 1,
+        requested_by_id: responsibleUserId,
         patient_name: patientLookup.get(Number(payment?.patient_id))?.name ?? selectedPatient.name,
         service_name: "Consulta medica",
         provider_name: "Profesional de salud",
@@ -4516,7 +4826,7 @@ function App() {
     const response = appointment?.id
       ? await apiFetch(`/api/appointments/${appointment.id}/sync-google`, {
         method: "POST",
-        body: JSON.stringify({ google_calendar_id: "primary", create_meet: appointment.type === "teleconsulta", requested_by_id: 1 }),
+        body: JSON.stringify({ google_calendar_id: "primary", create_meet: appointment.type === "teleconsulta", requested_by_id: responsibleUserId }),
       })
       : await apiFetch("/api/settings/google-calendar/test-sync", {
         method: "POST",
@@ -4564,7 +4874,7 @@ function App() {
       body: JSON.stringify({
         patient_id: selectedPatient.id,
         bed_id: 1,
-        attending_physician_id: 1,
+        attending_physician_id: responsibleUserId,
         service: "Medicina interna",
         status: "admitido",
         reason: "Admision creada desde DelMat Web",
@@ -4607,11 +4917,33 @@ function App() {
         status: "abierto",
         subject: "Nuevo ticket desde DelMat Web",
         description: "Ticket creado por el modulo de soporte para seguimiento interno.",
-        user_id: 1,
+        user_id: responsibleUserId,
       }),
     });
     if (!response.ok) throw new Error("No se pudo crear ticket");
   }, "Ticket creado en /api/support-tickets.");
+
+  const exportReports = async () => {
+    try {
+      const response = await apiFetch("/api/reports/export", {
+        method: "POST",
+        body: JSON.stringify({ report_type: "overview" }),
+      });
+      await requireOk(response, "No se pudo exportar reporte");
+      const blob = await response.blob();
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = `delmat_reporte_${toInputDate()}.csv`;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      URL.revokeObjectURL(url);
+      setNotice({ tone: "ok", message: "Reporte CSV generado desde /api/reports/export." });
+    } catch (error) {
+      setNotice({ tone: "error", message: error instanceof Error ? error.message : "No se pudo exportar el reporte." });
+    }
+  };
 
   const renderView = () => {
     switch (activeView) {
@@ -4622,13 +4954,13 @@ function App() {
       case "patientProfile":
         return <PatientProfileView patient={selectedPatient} summary={selectedPatientSummary} goToClinical={() => setActiveView("clinicalRecord")} editPatient={editPatient} startConsultation={(id) => void startConsultation(id)} />;
       case "clinicalRecord":
-        return <ClinicalRecordView patient={selectedPatient} summary={selectedPatientSummary} notes={selectedPatientNotes} openPanel={setPanel} onSaved={loadCoreData} />;
+        return <ClinicalRecordView patient={selectedPatient} summary={selectedPatientSummary} notes={selectedPatientNotes} openPanel={setPanel} onSaved={loadCoreData} currentUser={currentUser} providers={providerRows} />;
       case "schedule":
         return <ScheduleView appointments={appointmentRows} patients={patientRows} providers={providerRows} saving={panelSaving} openPanel={setPanel} onCreateAppointment={createAppointment} onSyncGoogle={(appointmentId) => void syncGoogleCalendar(appointmentId)} />;
       case "consultations":
         return <ConsultationsView openPanel={setPanel} goTo={setActiveView} selectPatient={selectPatient} />;
       case "imagingAi":
-        return <ImagingAiView patients={patientRows} studies={imagingStudyRows} onReload={loadCoreData} notify={setNotice} />;
+        return <ImagingAiView patients={patientRows} providers={providerRows} studies={imagingStudyRows} currentUser={currentUser} onReload={loadCoreData} notify={setNotice} />;
       case "telemedicine":
         return <TelemedicineView />;
       case "billing":
@@ -4646,7 +4978,7 @@ function App() {
       case "beds":
         return <BedsView beds={bedRows} />;
       case "reports":
-        return <ReportsView />;
+        return <ReportsView onExport={() => void exportReports()} />;
       case "analytics":
         return <AnalyticsView overview={dashboardOverview} />;
       case "clinicalTemplates":
@@ -4668,7 +5000,7 @@ function App() {
 
   return (
     <>
-      <AppShell activeView={activeView} setActiveView={setActiveView} onOpenPanel={setPanel} onLogout={() => { localStorage.removeItem("delmatAccessToken"); setAuthenticated(false); }}>
+      <AppShell activeView={activeView} setActiveView={setActiveView} onOpenPanel={setPanel} onLogout={() => { localStorage.removeItem("delmatAccessToken"); localStorage.removeItem("delmatCurrentUser"); setCurrentUser(null); setAuthenticated(false); }}>
         <div className="grid gap-4">
           <NoticeBanner notice={notice} />
           {renderView()}
@@ -4687,6 +5019,7 @@ function App() {
         onCreateNote={createNote}
         editingPatient={editingPatient}
       />
+      <HelpAgent goTo={setActiveView} notify={setNotice} />
     </>
   );
 }

@@ -1,5 +1,6 @@
 .env
 *.pyc
+*.log
 __pycache__/
 .pytest_cache/
 node_modules/
@@ -9,6 +10,8 @@ dist/
 .venv/
 backend/test_med_system.db
 backend/test_med_system_master.db
+backend/delmat_runtime.db
+backend/test_browser_runtime.db
 test_med_system*.db
 backend/storage/
 storage/
