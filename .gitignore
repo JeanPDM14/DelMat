@@ -8,6 +8,8 @@ dist/
 .local-bin/
 .python/
 .venv/
+.claude/worktrees/
+.claude/settings.local.json
 backend/test_med_system.db
 backend/test_med_system_master.db
 backend/delmat_runtime.db
