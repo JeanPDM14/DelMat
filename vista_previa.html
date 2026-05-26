@@ -460,12 +460,12 @@
       ["CIE-10", "J00", "Rinofaringitis aguda [resfriado comun]", "clinia/icd10-starter", "activo"],
       ["CIE-10", "J02", "Faringitis aguda", "clinia/icd10-starter", "activo"],
       ["CIE-10", "J02.9", "Faringitis aguda no especificada", "clinia/icd10", "activo"],
-      ["CIE-10", "J09", "Influenza debida a ciertos virus de la influenza identificados", "clinia/icd10-starter", "activo"],
-      ["CIE-10", "J10", "Influenza debida a otro virus de la influenza identificado", "clinia/icd10-starter", "activo"],
-      ["CIE-10", "J11", "Influenza debida a virus no identificado", "clinia/icd10-starter", "activo"],
+      ["CIE-10", "J09", "Influenza debida a ciertos virus de la influenza identificados", "clinia/icd10-starter", "activo", "gripe influenza"],
+      ["CIE-10", "J10", "Influenza debida a otro virus de la influenza identificado", "clinia/icd10-starter", "activo", "gripe influenza"],
+      ["CIE-10", "J11", "Influenza debida a virus no identificado", "clinia/icd10-starter", "activo", "gripe influenza"],
       ["CIE-10", "M60", "Miositis", "clinia/icd10-starter", "activo"],
       ["CIE-10", "M62", "Otros trastornos de los musculos", "clinia/icd10-starter", "activo"],
-      ["CIE-10", "M62.4", "Contractura muscular", "clinia/icd10-starter", "activo"],
+      ["CIE-10", "M62.4", "Contractura muscular", "clinia/icd10-starter", "activo", "contractura musculo contraido"],
       ["CIE-10", "M62.5", "Atrofia y desgaste muscular no clasificados en otra parte", "clinia/icd10-starter", "activo"],
       ["CIE-10", "M62.6", "Distension muscular", "clinia/icd10-starter", "activo"],
       ["CIE-10", "E11", "Diabetes mellitus tipo 2", "OpenEMR ICD-10", "activo"],
@@ -1128,11 +1128,11 @@
         .filter(row => {
           if (row[0] !== "CIE-10") return false;
           const code = row[1].toUpperCase().replace(/[^A-Z0-9]/g, "");
-          const display = row[2].normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
-          return cie10SearchMode === "code" ? code.startsWith(normalizedCode) : display.includes(normalizedText);
+          const display = `${row[2]} ${row[5] || ""}`.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+          return cie10SearchMode === "code" ? (code === normalizedCode || code.startsWith(normalizedCode) || code.includes(normalizedCode)) : display.includes(normalizedText);
         })
         .slice(0, 8);
-      box.innerHTML = rows.length ? `<div class="suggestions" role="listbox">${rows.map(row => `<button role="option" onclick="chooseCie10('${row[1]}','${row[2].replace(/'/g, "\\'")}')"><strong>${row[1]}</strong> ${row[2]} <span class="subtitle">${row[3]}</span></button>`).join("")}</div>` : `<div class="subtitle">No hay coincidencias para seleccionar. Actualice CIE-10 desde Terminologia + CDSS para cargar la base completa.</div>`;
+      box.innerHTML = rows.length ? `<div class="suggestions" role="listbox">${rows.map(row => `<button role="option" onclick="chooseCie10('${row[1]}','${row[2].replace(/'/g, "\\'")}')"><strong>${row[1]}</strong> ${row[2]} <span class="subtitle">${row[3]}</span></button>`).join("")}</div>` : `<div class="subtitle">Sin coincidencias en la vista previa local. En la app React se consulta PostgreSQL y puede importar el CIE-10 completo desde Terminologia + CDSS.</div>`;
     }
 
     function chooseCie10(code, display) {
@@ -1409,7 +1409,7 @@
       const endpoints = ["http://localhost:8010/health", "http://ai_gateway:8010/health"];
       Promise.any(endpoints.map(url => fetch(url, { signal: AbortSignal.timeout(5000) }).then(r => r.ok ? r.json() : Promise.reject())))
         .then(data => showToast("AI Gateway OK: modo " + (data.mode || "conectado")))
-        .catch(() => showToast("AI Gateway no alcanzable. Verifique que Docker este corriendo."));
+        .catch(() => showToast("IA real no conectada. Modo seguro local activo: los estudios se guardan y el preinforme queda pendiente."));
     }
 
     function syncOrthanc() {

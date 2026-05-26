@@ -8,7 +8,7 @@ email-validator==2.1.0.post1
 alembic==1.13.1
 python-jose[cryptography]==3.3.0
 passlib[bcrypt]==1.7.4
-bcrypt<5
+bcrypt<4.1
 python-multipart==0.0.9
 pytest==8.0.2
 httpx==0.26.0

@@ -454,14 +454,49 @@ def get_raw_google_calendar_config(db: Session, organization_id: int) -> dict[st
     return dict(setting.config or {}) if setting else {}
 
 
-def handle_google_oauth_callback(db: Session, code: str | None, state: str | None, error: str | None, organization_id: int = 1) -> dict[str, Any]:
+def _sanitize_oauth_error(message: str) -> str:
+    """Evita filtrar client_secret en el campo oauth_error."""
+    text = str(message or "")
+    sensitive_keys = ("client_secret", "access_token", "refresh_token", "Authorization")
+    if any(key in text for key in sensitive_keys):
+        return "Error en intercambio de token OAuth (detalle omitido por seguridad)."
+    return text[:500]
+
+
+def handle_google_oauth_callback(
+    db: Session, code: str | None, state: str | None, error: str | None, organization_id: int = 1
+) -> dict[str, Any]:
+    """Maneja el callback OAuth de Google Calendar.
+
+    Auditoria 2026-05-26:
+    - VALIDA el `state` contra el guardado para mitigar CSRF.
+    - Sanitiza mensajes de error para no filtrar client_secret.
+    """
     organization = get_organization(db, organization_id)
     google_raw = get_raw_google_calendar_config(db, organization.id)
     redirect_uri = google_raw.get("redirect_uri") or f"{DEFAULT_API_BASE_URL}/api/settings/google-calendar/oauth/callback"
+
+    # ---- Validacion CSRF: state debe coincidir con el emitido en /oauth/start ----
+    expected_state = google_raw.get("last_oauth_state")
+    if expected_state and (not state or state != expected_state):
+        google_raw["oauth_status"] = "invalid_state"
+        google_raw["oauth_error"] = "El parametro 'state' no coincide con el emitido (posible CSRF)."
+        google_raw.pop("last_oauth_state", None)  # invalida el state usado
+        upsert_google_calendar_integration(db, organization.id, google_raw)
+        db.commit()
+        return {
+            "status": "invalid_state",
+            "detail": "El parametro 'state' del callback OAuth no coincide. Se rechazo por seguridad.",
+        }
+
+    # Una vez validado, descarta el state para evitar reutilizacion
+    if expected_state:
+        google_raw.pop("last_oauth_state", None)
+
     if error:
-        google_raw["oauth_error"] = error
+        google_raw["oauth_error"] = _sanitize_oauth_error(error)
         google_raw["oauth_status"] = "error"
-        status = "error"
+        status_value = "error"
     elif code and google_raw.get("client_id") and google_raw.get("client_secret"):
         try:
             token_response = httpx.post(
@@ -489,22 +524,26 @@ def handle_google_oauth_callback(db: Session, code: str | None, state: str | Non
                     "status": "activo",
                 }
             )
-            status = "connected"
+            status_value = "connected"
         except Exception as exc:
             google_raw["oauth_status"] = "token_exchange_error"
-            google_raw["oauth_error"] = str(exc)
-            status = "token_exchange_error"
+            google_raw["oauth_error"] = _sanitize_oauth_error(str(exc))
+            status_value = "token_exchange_error"
     elif code:
         google_raw["authorization_code_received"] = True
         google_raw["oauth_status"] = "missing_client_secret"
-        status = "missing_client_secret"
+        status_value = "missing_client_secret"
     else:
         google_raw["oauth_status"] = "missing_code"
-        status = "missing_code"
+        status_value = "missing_code"
+
     google_raw["last_state"] = state
     upsert_google_calendar_integration(db, organization.id, google_raw)
     db.commit()
-    return {"status": status, "detail": "Callback recibido. Token conectado si Google devolvio credenciales validas."}
+    return {
+        "status": status_value,
+        "detail": "Callback recibido. Token conectado si Google devolvio credenciales validas.",
+    }
 
 
 def test_google_calendar_sync(db: Session, payload: schemas.GoogleCalendarTestSyncRequest) -> schemas.GoogleCalendarTestSyncResponse:

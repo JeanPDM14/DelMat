@@ -70,6 +70,7 @@ services:
     environment:
       AI_GATEWAY_MODE: mock_safe
       MEDGEMMA_MODEL_VERSION: demo-adapter
+      AI_GATEWAY_TOKEN: ${AI_GATEWAY_TOKEN:-}
     restart: unless-stopped
 
   sonarqube:
@@ -100,8 +101,13 @@ services:
       ORTHANC_PASSWORD: ${ORTHANC_PASSWORD:-delmat-orthanc-change-me}
       ORTHANC_VIEWER_PATH: ${ORTHANC_VIEWER_PATH:-/app/explorer.html#study?uuid=}
       MEDGEMMA_ENDPOINT: http://ai_gateway:8010/analyze
+      AI_GATEWAY_URL: http://ai_gateway:8010
+      AI_GATEWAY_TOKEN: ${AI_GATEWAY_TOKEN:-}
       KEYCLOAK_ISSUER: http://keycloak:8080/realms/delmat
       SENTRY_DSN: ""
+      JWT_SECRET: ${JWT_SECRET:-}
+      DELMAT_ENV: ${DELMAT_ENV:-development}
+      DELMAT_ALLOWED_ORIGINS: ${DELMAT_ALLOWED_ORIGINS:-http://localhost:5173,http://127.0.0.1:5173}
     depends_on:
       db:
         condition: service_healthy
@@ -125,7 +131,8 @@ services:
       - ./frontend:/app
       - /app/node_modules
     environment:
-      VITE_API_URL: https://attempt-vii-perception-forward.trycloudflare.com
+      # Por defecto apunta al backend local. Cloudflare tunnel es opcional via .env
+      VITE_API_URL: ${VITE_API_URL:-http://localhost:8000}
     depends_on:
       - backend
     command: npm run dev -- --host 0.0.0.0

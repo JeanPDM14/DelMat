@@ -1,11 +1,17 @@
-import os
+"""Configuracion de SQLAlchemy basada en Settings."""
+
+from __future__ import annotations
+
 from sqlalchemy import create_engine
-from sqlalchemy.orm import declarative_base
-from sqlalchemy.orm import sessionmaker
+from sqlalchemy.orm import declarative_base, sessionmaker
 
-SQLALCHEMY_DATABASE_URL = os.getenv("DATABASE_URL", "postgresql://admin:adminpassword@localhost:5432/med_system")
+from .config import get_settings
 
-engine_kwargs = {}
+
+_settings = get_settings()
+SQLALCHEMY_DATABASE_URL = _settings.database_url
+
+engine_kwargs: dict = {"pool_pre_ping": True}
 if SQLALCHEMY_DATABASE_URL.startswith("sqlite"):
     engine_kwargs["connect_args"] = {"check_same_thread": False}
 
@@ -13,6 +19,7 @@ engine = create_engine(SQLALCHEMY_DATABASE_URL, **engine_kwargs)
 SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
 
 Base = declarative_base()
+
 
 def get_db():
     db = SessionLocal()

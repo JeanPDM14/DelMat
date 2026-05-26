@@ -64,10 +64,15 @@ def ensure_demo_extensions(db: Session, organization: models.Organization) -> No
         ("cdss.manage", "reglas_clinicas"),
         ("integrations.manage", "integraciones"),
         ("research_exports.manage", "investigacion"),
+        # Auditoria 2026-05-26: agregados para nuevas dependencias de autorizacion
+        ("users.manage", "seguridad"),
+        ("organizations.manage", "multi_clinica"),
+        ("branches.manage", "multi_clinica"),
     ]
     for code, module in permissions:
         if not db.query(models.Permission).filter(models.Permission.code == code).first():
             db.add(models.Permission(code=code, module=module, description=f"Permiso {code}"))
+    db.flush()
 
     for code, specialty, sections in TEMPLATE_SPECS:
         exists = (
@@ -95,7 +100,22 @@ def ensure_demo_extensions(db: Session, organization: models.Organization) -> No
     role_permission_map = {
         "Superadministrador": list(all_permissions.keys()),
         "Administrador de clinica": list(all_permissions.keys()),
-        "Medico": ["patients.read", "patients.write", "clinical.write", "appointments.manage", "clinical_templates.manage", "imaging_ai.manage", "telemedicine.manage", "terminology.manage", "cdss.manage"],
+        # Auditoria 2026-05-26: Medico amplia permisos para uso clinico completo
+        "Medico": [
+            "patients.read",
+            "patients.write",
+            "clinical.write",
+            "appointments.manage",
+            "clinical_templates.manage",
+            "imaging_ai.manage",
+            "telemedicine.manage",
+            "terminology.manage",
+            "cdss.manage",
+            "cash.manage",
+            "billing.manage",
+            "hospital.manage",
+            "research_exports.manage",
+        ],
         "Enfermeria": ["patients.read", "clinical.write", "appointments.manage", "hospital.manage"],
         "Recepcion": ["patients.read", "patients.write", "appointments.manage"],
         "Caja/facturacion": ["patients.read", "billing.manage", "cash.manage"],
@@ -436,6 +456,10 @@ def ensure_demo_data(db: Session) -> None:
         ("crm.manage", "crm"),
         ("hospital.manage", "hospitalizacion"),
         ("settings.manage", "configuracion"),
+        # Permisos agregados en auditoria 2026-05-26 (faltantes en el seed original)
+        ("users.manage", "seguridad"),
+        ("organizations.manage", "multi_clinica"),
+        ("branches.manage", "multi_clinica"),
     ]
     for code, module in permissions:
         db.add(models.Permission(code=code, module=module, description=f"Permiso {code}"))

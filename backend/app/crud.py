@@ -1,3 +1,12 @@
+"""Capa CRUD generica y especifica de DelMat.
+
+Endurecido en auditoria 2026-05-26:
+- Acepta `audit_user_id` y `audit_organization_id` para auditoria multi-tenant correcta.
+- Sanitiza datos antes de auditar (sin contrasenas / secretos).
+"""
+
+from __future__ import annotations
+
 from datetime import date, datetime, timezone
 from typing import Any, Type
 
@@ -7,6 +16,11 @@ from sqlalchemy.orm import Session
 
 from . import models, schemas
 from .security import hash_password
+
+
+# ---------------------------------------------------------------------------
+# Helpers CRUD genericos
+# ---------------------------------------------------------------------------
 
 
 def list_records(db: Session, model: Type[models.Base], skip: int = 0, limit: int = 100):
@@ -26,17 +40,39 @@ def get_record(db: Session, model: Type[models.Base], record_id: int):
     return record
 
 
-def create_record(db: Session, model: Type[models.Base], payload: dict[str, Any], audit: bool = True):
+def create_record(
+    db: Session,
+    model: Type[models.Base],
+    payload: dict[str, Any],
+    audit: bool = True,
+    audit_user_id: int | None = None,
+    audit_organization_id: int | None = None,
+):
     record = model(**payload)
     db.add(record)
     db.commit()
     db.refresh(record)
     if audit and model is not models.AuditLog:
-        create_audit_log(db, action="create", entity_name=model.__name__, entity_id=str(record.id), after_data=payload)
+        org_id = audit_organization_id or _resolve_org_id_from_record(record)
+        create_audit_log(
+            db,
+            action="create",
+            entity_name=model.__name__,
+            entity_id=str(record.id),
+            after_data=payload,
+            user_id=audit_user_id,
+            organization_id=org_id,
+        )
     return record
 
 
-def update_record(db: Session, model: Type[models.Base], record_id: int, payload: dict[str, Any]):
+def update_record(
+    db: Session,
+    model: Type[models.Base],
+    record_id: int,
+    payload: dict[str, Any],
+    audit_user_id: int | None = None,
+):
     record = get_record(db, model, record_id)
     before = model_to_dict(record)
     for key, value in payload.items():
@@ -44,36 +80,86 @@ def update_record(db: Session, model: Type[models.Base], record_id: int, payload
             setattr(record, key, value)
     db.commit()
     db.refresh(record)
-    create_audit_log(db, action="update", entity_name=model.__name__, entity_id=str(record.id), before_data=before, after_data=payload)
+    create_audit_log(
+        db,
+        action="update",
+        entity_name=model.__name__,
+        entity_id=str(record.id),
+        before_data=before,
+        after_data=payload,
+        user_id=audit_user_id,
+        organization_id=_resolve_org_id_from_record(record),
+    )
     return record
 
 
-def soft_delete_record(db: Session, model: Type[models.Base], record_id: int):
+def soft_delete_record(
+    db: Session,
+    model: Type[models.Base],
+    record_id: int,
+    audit_user_id: int | None = None,
+):
     record = get_record(db, model, record_id)
     if not hasattr(record, "deleted_at"):
         raise HTTPException(status_code=400, detail="This resource does not support soft delete")
     before = model_to_dict(record)
     record.deleted_at = datetime.now(timezone.utc)
     db.commit()
-    create_audit_log(db, action="soft_delete", entity_name=model.__name__, entity_id=str(record.id), before_data=before)
+    create_audit_log(
+        db,
+        action="soft_delete",
+        entity_name=model.__name__,
+        entity_id=str(record.id),
+        before_data=before,
+        user_id=audit_user_id,
+        organization_id=_resolve_org_id_from_record(record),
+    )
     return {"status": "voided", "id": record_id}
 
 
-def create_patient(db: Session, patient: schemas.PatientCreate):
+def _resolve_org_id_from_record(record: Any) -> int | None:
+    return getattr(record, "organization_id", None)
+
+
+# ---------------------------------------------------------------------------
+# Pacientes
+# ---------------------------------------------------------------------------
+
+
+def create_patient(db: Session, patient: schemas.PatientCreate, audit_user_id: int | None = None):
     data = patient.model_dump()
     if not data.get("medical_record_number"):
         next_id = (db.query(func.count(models.Patient.id)).scalar() or 0) + 1
         data["medical_record_number"] = f"HC-{next_id:06d}"
-    return create_record(db, models.Patient, data)
+    return create_record(
+        db,
+        models.Patient,
+        data,
+        audit_user_id=audit_user_id,
+        audit_organization_id=data.get("organization_id"),
+    )
 
 
-def create_user(db: Session, user: schemas.UserCreate):
+# ---------------------------------------------------------------------------
+# Usuarios y RBAC
+# ---------------------------------------------------------------------------
+
+
+def create_user(db: Session, user: schemas.UserCreate, audit_user_id: int | None = None):
     data = user.model_dump()
     ensure_unique_user_email(db, data["email"])
     password = data.pop("password")
     data["hashed_password"] = hash_password(password)
     record = create_record(db, models.User, data, audit=False)
-    create_audit_log(db, action="create_user", entity_name="User", entity_id=str(record.id), after_data=sanitize_user_audit_data(record))
+    create_audit_log(
+        db,
+        action="create_user",
+        entity_name="User",
+        entity_id=str(record.id),
+        after_data=sanitize_user_audit_data(record),
+        user_id=audit_user_id,
+        organization_id=data.get("organization_id"),
+    )
     return record
 
 
@@ -106,8 +192,8 @@ def serialize_permission(permission: models.Permission) -> dict[str, Any]:
 
 def sanitize_user_audit_data(user_or_data: models.User | dict[str, Any]) -> dict[str, Any]:
     data = model_to_dict(user_or_data) if not isinstance(user_or_data, dict) else dict(user_or_data)
-    data.pop("hashed_password", None)
-    data.pop("password", None)
+    for sensitive in ("hashed_password", "password", "client_secret", "access_token", "refresh_token"):
+        data.pop(sensitive, None)
     return data
 
 
@@ -212,7 +298,12 @@ def get_user_with_roles(db: Session, user_id: int) -> dict[str, Any]:
     return serialize_user(db, get_user_any_status(db, user_id))
 
 
-def update_user(db: Session, user_id: int, payload: schemas.UserUpdate) -> dict[str, Any]:
+def update_user(
+    db: Session,
+    user_id: int,
+    payload: schemas.UserUpdate,
+    audit_user_id: int | None = None,
+) -> dict[str, Any]:
     user = get_user_any_status(db, user_id)
     data = payload.model_dump(exclude_unset=True)
     if "email" in data and data["email"]:
@@ -227,33 +318,75 @@ def update_user(db: Session, user_id: int, payload: schemas.UserUpdate) -> dict[
             setattr(user, key, value)
     db.commit()
     db.refresh(user)
-    create_audit_log(db, action="update_user", entity_name="User", entity_id=str(user.id), before_data=before, after_data=sanitize_user_audit_data(data))
+    create_audit_log(
+        db,
+        action="update_user",
+        entity_name="User",
+        entity_id=str(user.id),
+        before_data=before,
+        after_data=sanitize_user_audit_data(data),
+        user_id=audit_user_id,
+        organization_id=user.organization_id,
+    )
     return serialize_user(db, user)
 
 
-def deactivate_user(db: Session, user_id: int) -> dict[str, Any]:
+def deactivate_user(db: Session, user_id: int, audit_user_id: int | None = None) -> dict[str, Any]:
     user = get_user_any_status(db, user_id)
     before = sanitize_user_audit_data(user)
     user.is_active = False
     user.deleted_at = datetime.now(timezone.utc)
     db.commit()
     db.refresh(user)
-    create_audit_log(db, action="deactivate_user", entity_name="User", entity_id=str(user.id), before_data=before, after_data={"is_active": False})
+    create_audit_log(
+        db,
+        action="deactivate_user",
+        entity_name="User",
+        entity_id=str(user.id),
+        before_data=before,
+        after_data={"is_active": False},
+        user_id=audit_user_id,
+        organization_id=user.organization_id,
+    )
     return serialize_user(db, user)
 
 
-def change_user_password(db: Session, user_id: int, payload: schemas.PasswordChangeRequest) -> dict[str, str]:
+def change_user_password(
+    db: Session,
+    user_id: int,
+    payload: schemas.PasswordChangeRequest,
+    audit_user_id: int | None = None,
+) -> dict[str, str]:
     user = get_user_any_status(db, user_id)
     user.hashed_password = hash_password(payload.new_password)
     db.commit()
-    create_audit_log(db, action="change_user_password", entity_name="User", entity_id=str(user.id), after_data={"password_changed": True})
+    create_audit_log(
+        db,
+        action="change_user_password",
+        entity_name="User",
+        entity_id=str(user.id),
+        after_data={"password_changed": True},
+        user_id=audit_user_id,
+        organization_id=user.organization_id,
+    )
     return {"status": "password_changed", "id": str(user.id)}
 
 
-def assign_user_roles(db: Session, user_id: int, payload: schemas.UserRoleAssignment) -> dict[str, Any]:
+def assign_user_roles(
+    db: Session,
+    user_id: int,
+    payload: schemas.UserRoleAssignment,
+    audit_user_id: int | None = None,
+) -> dict[str, Any]:
     user = get_user_any_status(db, user_id)
     role_ids = sorted(set(payload.role_ids))
-    roles = db.query(models.Role).filter(models.Role.id.in_(role_ids), models.Role.deleted_at.is_(None)).all() if role_ids else []
+    roles = (
+        db.query(models.Role)
+        .filter(models.Role.id.in_(role_ids), models.Role.deleted_at.is_(None))
+        .all()
+        if role_ids
+        else []
+    )
     if len(roles) != len(role_ids):
         raise HTTPException(status_code=404, detail="One or more roles were not found")
     if payload.branch_id is not None:
@@ -265,12 +398,28 @@ def assign_user_roles(db: Session, user_id: int, payload: schemas.UserRoleAssign
     if roles:
         user.role_title = roles[0].name
     db.commit()
-    create_audit_log(db, action="assign_user_roles", entity_name="User", entity_id=str(user_id), before_data=before, after_data={"role_ids": role_ids, "branch_id": payload.branch_id})
+    create_audit_log(
+        db,
+        action="assign_user_roles",
+        entity_name="User",
+        entity_id=str(user_id),
+        before_data=before,
+        after_data={"role_ids": role_ids, "branch_id": payload.branch_id},
+        user_id=audit_user_id,
+        organization_id=user.organization_id,
+    )
     return serialize_user(db, get_user_any_status(db, user_id))
 
 
 def list_roles_with_permissions(db: Session, skip: int = 0, limit: int = 100) -> list[dict[str, Any]]:
-    roles = db.query(models.Role).filter(models.Role.deleted_at.is_(None)).order_by(models.Role.name.asc()).offset(skip).limit(limit).all()
+    roles = (
+        db.query(models.Role)
+        .filter(models.Role.deleted_at.is_(None))
+        .order_by(models.Role.name.asc())
+        .offset(skip)
+        .limit(limit)
+        .all()
+    )
     return [serialize_role(db, role) for role in roles]
 
 
@@ -278,7 +427,12 @@ def get_role_with_permissions(db: Session, role_id: int) -> dict[str, Any]:
     return serialize_role(db, get_record(db, models.Role, role_id))
 
 
-def update_role(db: Session, role_id: int, payload: schemas.RoleUpdate) -> dict[str, Any]:
+def update_role(
+    db: Session,
+    role_id: int,
+    payload: schemas.RoleUpdate,
+    audit_user_id: int | None = None,
+) -> dict[str, Any]:
     role = get_record(db, models.Role, role_id)
     data = payload.model_dump(exclude_unset=True)
     protected_fields = {"name", "scope", "is_system"}
@@ -290,14 +444,34 @@ def update_role(db: Session, role_id: int, payload: schemas.RoleUpdate) -> dict[
             setattr(role, key, value)
     db.commit()
     db.refresh(role)
-    create_audit_log(db, action="update_role", entity_name="Role", entity_id=str(role.id), before_data=before, after_data=data)
+    create_audit_log(
+        db,
+        action="update_role",
+        entity_name="Role",
+        entity_id=str(role.id),
+        before_data=before,
+        after_data=data,
+        user_id=audit_user_id,
+        organization_id=role.organization_id,
+    )
     return serialize_role(db, role)
 
 
-def assign_role_permissions(db: Session, role_id: int, payload: schemas.RolePermissionUpdate) -> dict[str, Any]:
+def assign_role_permissions(
+    db: Session,
+    role_id: int,
+    payload: schemas.RolePermissionUpdate,
+    audit_user_id: int | None = None,
+) -> dict[str, Any]:
     role = get_record(db, models.Role, role_id)
     permission_ids = sorted(set(payload.permission_ids))
-    permissions = db.query(models.Permission).filter(models.Permission.id.in_(permission_ids), models.Permission.deleted_at.is_(None)).all() if permission_ids else []
+    permissions = (
+        db.query(models.Permission)
+        .filter(models.Permission.id.in_(permission_ids), models.Permission.deleted_at.is_(None))
+        .all()
+        if permission_ids
+        else []
+    )
     if len(permissions) != len(permission_ids):
         raise HTTPException(status_code=404, detail="One or more permissions were not found")
     before = {"permissions": [permission.code for permission in get_role_permissions(db, role_id)]}
@@ -305,8 +479,22 @@ def assign_role_permissions(db: Session, role_id: int, payload: schemas.RolePerm
     for permission_id in permission_ids:
         db.add(models.RolePermission(role_id=role_id, permission_id=permission_id))
     db.commit()
-    create_audit_log(db, action="assign_role_permissions", entity_name="Role", entity_id=str(role.id), before_data=before, after_data={"permission_ids": permission_ids})
+    create_audit_log(
+        db,
+        action="assign_role_permissions",
+        entity_name="Role",
+        entity_id=str(role.id),
+        before_data=before,
+        after_data={"permission_ids": permission_ids},
+        user_id=audit_user_id,
+        organization_id=role.organization_id,
+    )
     return serialize_role(db, role)
+
+
+# ---------------------------------------------------------------------------
+# Paciente: vista integral
+# ---------------------------------------------------------------------------
 
 
 def get_patient_summary(db: Session, patient_id: int):
@@ -314,14 +502,32 @@ def get_patient_summary(db: Session, patient_id: int):
     return {
         "patient": patient,
         "contacts": db.query(models.PatientContact).filter(models.PatientContact.patient_id == patient_id).all(),
-        "vital_signs": db.query(models.VitalSigns).filter(models.VitalSigns.patient_id == patient_id).order_by(models.VitalSigns.id.desc()).limit(10).all(),
+        "vital_signs": db.query(models.VitalSigns)
+        .filter(models.VitalSigns.patient_id == patient_id)
+        .order_by(models.VitalSigns.id.desc())
+        .limit(10)
+        .all(),
         "histories": db.query(models.MedicalHistory).filter(models.MedicalHistory.patient_id == patient_id).all(),
         "allergies": db.query(models.Allergy).filter(models.Allergy.patient_id == patient_id).all(),
         "diagnoses": db.query(models.Diagnosis).filter(models.Diagnosis.patient_id == patient_id).all(),
-        "medications": db.query(models.Medication).filter(models.Medication.patient_id == patient_id, models.Medication.active.is_(True)).all(),
-        "notes": db.query(models.ClinicalNote).filter(models.ClinicalNote.patient_id == patient_id).order_by(models.ClinicalNote.id.desc()).limit(10).all(),
-        "files": db.query(models.FileAttachment).filter(models.FileAttachment.patient_id == patient_id).order_by(models.FileAttachment.id.desc()).limit(20).all(),
-        "appointments": db.query(models.Appointment).filter(models.Appointment.patient_id == patient_id).order_by(models.Appointment.start_time.desc()).limit(20).all(),
+        "medications": db.query(models.Medication)
+        .filter(models.Medication.patient_id == patient_id, models.Medication.active.is_(True))
+        .all(),
+        "notes": db.query(models.ClinicalNote)
+        .filter(models.ClinicalNote.patient_id == patient_id)
+        .order_by(models.ClinicalNote.id.desc())
+        .limit(10)
+        .all(),
+        "files": db.query(models.FileAttachment)
+        .filter(models.FileAttachment.patient_id == patient_id)
+        .order_by(models.FileAttachment.id.desc())
+        .limit(20)
+        .all(),
+        "appointments": db.query(models.Appointment)
+        .filter(models.Appointment.patient_id == patient_id)
+        .order_by(models.Appointment.start_time.desc())
+        .limit(20)
+        .all(),
     }
 
 
@@ -330,12 +536,26 @@ def dashboard_overview(db: Session):
     appointments_today = db.query(func.count(models.Appointment.id)).scalar() or 0
     consultations_month = db.query(func.count(models.Consultation.id)).scalar() or 0
     revenue_month = db.query(func.coalesce(func.sum(models.Invoice.total), 0)).scalar() or 0
-    open_leads = db.query(func.count(models.CRMLead.id)).filter(models.CRMLead.status.in_(["nuevo", "contactado", "recontactar"])).scalar() or 0
+    open_leads = (
+        db.query(func.count(models.CRMLead.id))
+        .filter(models.CRMLead.status.in_(["nuevo", "contactado", "recontactar"]))
+        .scalar()
+        or 0
+    )
     beds_total = db.query(func.count(models.Bed.id)).scalar() or 0
     beds_occupied = db.query(func.count(models.Bed.id)).filter(models.Bed.status == "ocupada").scalar() or 0
 
-    appointment_rows = db.query(models.Appointment.status, func.count(models.Appointment.id)).group_by(models.Appointment.status).all()
-    diagnosis_rows = db.query(models.Diagnosis.code, models.Diagnosis.description, func.count(models.Diagnosis.id)).group_by(models.Diagnosis.code, models.Diagnosis.description).limit(6).all()
+    appointment_rows = (
+        db.query(models.Appointment.status, func.count(models.Appointment.id))
+        .group_by(models.Appointment.status)
+        .all()
+    )
+    diagnosis_rows = (
+        db.query(models.Diagnosis.code, models.Diagnosis.description, func.count(models.Diagnosis.id))
+        .group_by(models.Diagnosis.code, models.Diagnosis.description)
+        .limit(6)
+        .all()
+    )
 
     return {
         "patients": patients,
@@ -345,9 +565,17 @@ def dashboard_overview(db: Session):
         "open_leads": open_leads,
         "bed_occupancy_rate": round((beds_occupied / beds_total) * 100, 2) if beds_total else 0,
         "appointment_statuses": {status: count for status, count in appointment_rows},
-        "frequent_diagnoses": [{"code": code, "description": description, "count": count} for code, description, count in diagnosis_rows],
+        "frequent_diagnoses": [
+            {"code": code, "description": description, "count": count}
+            for code, description, count in diagnosis_rows
+        ],
         "revenue_by_branch": [{"branch": "Sede Central", "amount": revenue_month}],
     }
+
+
+# ---------------------------------------------------------------------------
+# Audit log
+# ---------------------------------------------------------------------------
 
 
 def create_audit_log(
@@ -358,23 +586,57 @@ def create_audit_log(
     patient_id: int | None = None,
     user_id: int | None = None,
     branch_id: int | None = None,
+    organization_id: int | None = None,
     before_data: dict[str, Any] | None = None,
     after_data: dict[str, Any] | None = None,
 ):
+    # Si no se especifica organization_id, intenta derivarlo del actor.
+    if organization_id is None and user_id is not None:
+        actor = db.query(models.User).filter(models.User.id == user_id).first()
+        if actor:
+            organization_id = actor.organization_id
+    if organization_id is None:
+        organization_id = 1  # fallback: organizacion por defecto (logged)
+
     audit = models.AuditLog(
-        organization_id=1,
+        organization_id=organization_id,
         branch_id=branch_id,
         user_id=user_id,
         patient_id=patient_id,
         action=action,
         entity_name=entity_name,
         entity_id=entity_id,
-        before_data=json_safe(before_data or {}),
-        after_data=json_safe(after_data or {}),
+        before_data=json_safe(_redact_secrets(before_data or {})),
+        after_data=json_safe(_redact_secrets(after_data or {})),
     )
     db.add(audit)
     db.commit()
     return audit
+
+
+_SECRET_KEYS = {
+    "password",
+    "new_password",
+    "old_password",
+    "hashed_password",
+    "client_secret",
+    "secret",
+    "access_token",
+    "refresh_token",
+    "token",
+    "api_key",
+}
+
+
+def _redact_secrets(value: Any) -> Any:
+    if isinstance(value, dict):
+        return {
+            key: ("[REDACTED]" if key.lower() in _SECRET_KEYS else _redact_secrets(val))
+            for key, val in value.items()
+        }
+    if isinstance(value, list):
+        return [_redact_secrets(item) for item in value]
+    return value
 
 
 def json_safe(value: Any) -> Any:
