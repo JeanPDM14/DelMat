@@ -1,0 +1,7 @@
+﻿{
+    "codeSnippet":  "? statusStyles[children as keyof typeof statusStyles]",
+    "filePath":  "d:\\JP\\JP\\empresas\\Clinica DelMat\\SITEMA WEB\\frontend\\src\\App.tsx",
+    "ruleId":  "gitlab.eslint.detect-object-injection",
+    "reason":  "False Positive",
+    "vulnerabilityClass":  "Code Injection"
+}

@@ -1,3 +1,5 @@
+import i18n from './i18n';
+const t = i18n.t.bind(i18n);
 import type { ButtonHTMLAttributes, ChangeEvent, FormEvent, InputHTMLAttributes, ReactNode, TextareaHTMLAttributes } from "react";
 import { useEffect, useMemo, useState } from "react";
 import {
@@ -956,7 +958,7 @@ function cx(...classes: Array<string | false | undefined>) {
 }
 
 function Badge({ children, tone }: { children: string; tone?: string }) {
-  return <span className={cx("inline-flex items-center rounded px-2 py-1 text-xs font-semibold", tone ?? statusStyles[children] ?? "bg-slate-100 text-slate-700")}>{children}</span>;
+  return <span className={cx("inline-flex items-center rounded px-2 py-1 text-xs font-semibold", tone ?? Object.getOwnPropertyDescriptor(statusStyles, children)?.value ?? "bg-slate-100 text-slate-700")}>{children}</span>;
 }
 
 function Card({ title, action, children, className }: { title?: string; action?: ReactNode; children: ReactNode; className?: string }) {
@@ -973,18 +975,18 @@ function Card({ title, action, children, className }: { title?: string; action?:
   );
 }
 
-function PrimaryButton({ children, icon, className, ...props }: ButtonHTMLAttributes<HTMLButtonElement> & { children: ReactNode; icon?: ReactNode }) {
+function PrimaryButton({ children, icon, className, disabled, onClick, type = "button" }: ButtonHTMLAttributes<HTMLButtonElement> & { children: ReactNode; icon?: ReactNode }) {
   return (
-    <button {...props} className={cx("inline-flex h-10 items-center justify-center gap-2 rounded-md bg-brand-600 px-4 text-sm font-semibold text-white shadow-sm transition hover:bg-brand-700 disabled:cursor-not-allowed disabled:opacity-60", className)}>
+    <button type={type} disabled={disabled} onClick={onClick} className={cx("inline-flex h-10 items-center justify-center gap-2 rounded-md bg-brand-600 px-4 text-sm font-semibold text-white shadow-sm transition hover:bg-brand-700 disabled:cursor-not-allowed disabled:opacity-60", className)}>
       {icon}
       {children}
     </button>
   );
 }
 
-function SecondaryButton({ children, icon, className, ...props }: ButtonHTMLAttributes<HTMLButtonElement> & { children: ReactNode; icon?: ReactNode }) {
+function SecondaryButton({ children, icon, className, disabled, onClick, type = "button" }: ButtonHTMLAttributes<HTMLButtonElement> & { children: ReactNode; icon?: ReactNode }) {
   return (
-    <button {...props} className={cx("inline-flex h-10 items-center justify-center gap-2 rounded-md border border-slate-300 bg-white px-4 text-sm font-semibold text-slate-700 shadow-sm transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-60", className)}>
+    <button type={type} disabled={disabled} onClick={onClick} className={cx("inline-flex h-10 items-center justify-center gap-2 rounded-md border border-slate-300 bg-white px-4 text-sm font-semibold text-slate-700 shadow-sm transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-60", className)}>
       {icon}
       {children}
     </button>
@@ -1023,21 +1025,22 @@ function Field({ label, children }: { label: string; children: ReactNode }) {
   );
 }
 
-function Input({ className, type = "text", ...props }: InputHTMLAttributes<HTMLInputElement>) {
-  return <input type={type} className={cx("h-10 rounded-md border border-slate-300 bg-white px-3 text-sm text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-brand-500 focus:ring-2 focus:ring-brand-100", className)} {...props} />;
+function Input({ className, type = "text", value, onChange, placeholder, onKeyDown, name, readOnly, checked, min, max, step }: InputHTMLAttributes<HTMLInputElement>) {
+  return <input type={type} value={value} onChange={onChange} placeholder={placeholder} onKeyDown={onKeyDown} name={name} readOnly={readOnly} checked={checked} min={min} max={max} step={step} className={cx("h-10 rounded-md border border-slate-300 bg-white px-3 text-sm text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-brand-500 focus:ring-2 focus:ring-brand-100", className)} />;
 }
 
-function TextArea({ className, ...props }: TextareaHTMLAttributes<HTMLTextAreaElement>) {
-  return <textarea className={cx("min-h-28 rounded-md border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-brand-500 focus:ring-2 focus:ring-brand-100", className)} {...props} />;
+function TextArea({ className, value, onChange, placeholder, name, rows }: TextareaHTMLAttributes<HTMLTextAreaElement>) {
+  return <textarea value={value} onChange={onChange} placeholder={placeholder} name={name} rows={rows} className={cx("min-h-28 rounded-md border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-brand-500 focus:ring-2 focus:ring-brand-100", className)} />;
 }
 
 function NoticeBanner({ notice }: { notice: AppNotice | null }) {
   if (!notice) return null;
-  const tone = {
+  const toneMap = {
     ok: "border-emerald-200 bg-emerald-50 text-emerald-800",
     warn: "border-amber-200 bg-amber-50 text-amber-800",
     error: "border-rose-200 bg-rose-50 text-rose-800",
-  }[notice.tone];
+  };
+  const tone = Object.getOwnPropertyDescriptor(toneMap, notice.tone)?.value;
   return <div className={cx("rounded-lg border px-4 py-3 text-sm font-medium", tone)}>{notice.message}</div>;
 }
 
@@ -1056,15 +1059,15 @@ function LoginScreen({ onLogin, loading, notice }: { onLogin: (email: string, pa
           <img src={LOGO_HORIZONTAL} alt="Clinica DelMat" className="h-auto w-full" />
         </div>
         <div className="max-w-md">
-          <p className="text-sm font-semibold uppercase tracking-wide text-brand-100">EMR + gestion clinica</p>
-          <h1 className="mt-4 text-4xl font-bold leading-tight">Operacion medica completa para clinicas modernas.</h1>
+          <p className="text-sm font-semibold uppercase tracking-wide text-brand-100">{t('emrGestionClinica')}</p>
+          <h1 className="mt-4 text-4xl font-bold leading-tight">{t('operacionMedicaCompletaParaCli')}</h1>
           <div className="mt-8 grid gap-3 text-sm text-brand-50">
             <div className="flex items-center gap-3"><ShieldCheck className="h-5 w-5" /> Auditoria clinica y control de permisos</div>
             <div className="flex items-center gap-3"><Calendar className="h-5 w-5" /> Agenda, caja, CRM y hospitalizacion</div>
             <div className="flex items-center gap-3"><Building2 className="h-5 w-5" /> Multi-clinica y multi-sede desde el modelo base</div>
           </div>
         </div>
-        <p className="text-sm text-brand-100">Conectado a FastAPI: usuarios, permisos, auditoria y datos persistentes.</p>
+        <p className="text-sm text-brand-100">{t('conectadoAFastapiUsuariosPermi')}</p>
       </section>
 
       <section className="flex flex-1 items-center justify-center p-6">
@@ -1073,8 +1076,8 @@ function LoginScreen({ onLogin, loading, notice }: { onLogin: (email: string, pa
             <div className="mb-5 lg:hidden">
               <img src={LOGO_HORIZONTAL} alt="Clinica DelMat" className="h-auto w-64 max-w-full" />
             </div>
-            <h2 className="text-2xl font-bold text-slate-900">Iniciar sesion</h2>
-            <p className="mt-2 text-sm text-slate-500">Acceso seguro para equipos medicos y administrativos.</p>
+            <h2 className="text-2xl font-bold text-slate-900">{t('iniciarSesion')}</h2>
+            <p className="mt-2 text-sm text-slate-500">{t('accesoSeguroParaEquiposMedicos')}</p>
           </div>
           <form className="grid gap-4" onSubmit={submit}>
             <NoticeBanner notice={notice} />
@@ -1142,8 +1145,8 @@ function Sidebar({ activeView, setActiveView, onClose }: { activeView: ViewKey; 
         <div className="flex items-center gap-3 rounded-lg bg-slate-50 p-3">
           <div className="flex h-9 w-9 items-center justify-center rounded-full bg-brand-600 text-sm font-bold text-white">VR</div>
           <div className="min-w-0">
-            <p className="truncate text-sm font-semibold text-slate-900">Dra. Valeria Rios</p>
-            <p className="text-xs text-slate-500">Medicina interna</p>
+            <p className="truncate text-sm font-semibold text-slate-900">{t('draValeriaRios')}</p>
+            <p className="text-xs text-slate-500">{t('medicinaInterna')}</p>
           </div>
         </div>
       </div>
@@ -1186,7 +1189,7 @@ function AppShell({
             <input className="h-10 w-full rounded-md border border-slate-300 bg-slate-50 pl-9 pr-3 text-sm outline-none transition focus:border-brand-500 focus:bg-white focus:ring-2 focus:ring-brand-100" placeholder="Buscar pacientes, citas, documentos o facturas" />
           </div>
           <div className="hidden items-center gap-2 md:flex">
-            <SecondaryButton icon={<Building2 className="h-4 w-4" />}>Sede Central</SecondaryButton>
+            <SecondaryButton icon={<Building2 className="h-4 w-4" />}>{t('sedeCentral')}</SecondaryButton>
             <HeaderAction label="Nueva nota rapida" icon={<PanelRightOpen className="h-4 w-4" />} onClick={() => onOpenPanel("note")} />
             <HeaderAction label="Notificaciones" icon={<Bell className="h-4 w-4" />} />
             <HeaderAction label="Cerrar sesion" icon={<LogOut className="h-4 w-4" />} onClick={onLogout} />
@@ -1213,12 +1216,12 @@ function DashboardView({
     <div className="grid gap-6">
       <div className="flex flex-col justify-between gap-4 md:flex-row md:items-center">
         <div>
-          <p className="text-sm font-semibold text-brand-700">Operacion clinica</p>
-          <h1 className="text-2xl font-bold text-slate-900">Dashboard general</h1>
+          <p className="text-sm font-semibold text-brand-700">{t('operacionClinica')}</p>
+          <h1 className="text-2xl font-bold text-slate-900">{t('dashboardGeneral')}</h1>
         </div>
         <div className="flex flex-wrap gap-2">
-          <PrimaryButton icon={<Plus className="h-4 w-4" />} onClick={() => openPanel("appointment")}>Nueva cita</PrimaryButton>
-          <SecondaryButton icon={<Users className="h-4 w-4" />} onClick={() => goTo("patients")}>Pacientes</SecondaryButton>
+          <PrimaryButton icon={<Plus className="h-4 w-4" />} onClick={() => openPanel("appointment")}>{t('nuevaCita')}</PrimaryButton>
+          <SecondaryButton icon={<Users className="h-4 w-4" />} onClick={() => goTo("patients")}>{t('pacientes')}</SecondaryButton>
         </div>
       </div>
 
@@ -1230,7 +1233,7 @@ function DashboardView({
       </div>
 
       <div className="grid gap-6 xl:grid-cols-[1.3fr_0.7fr]">
-        <Card title="Citas por estado" action={<Badge tone="bg-brand-50 text-brand-700">Backend</Badge>}>
+        <Card title="Citas por estado" action={<Badge tone="bg-brand-50 text-brand-700">{t('backend')}</Badge>}>
           {appointmentChart.length ? <ChartBars data={appointmentChart} /> : <SimpleList rows={["Sin citas registradas todavia"]} />}
         </Card>
         <Card title="Riesgos operativos">
@@ -1307,7 +1310,7 @@ function PatientsView({
       <PageHeader
         title="Pacientes"
         subtitle="Directorio editable con busqueda global, acciones rapidas, perfil y consulta."
-        action={<PrimaryButton icon={<Plus className="h-4 w-4" />} onClick={() => openPanel("patient")}>Nuevo paciente</PrimaryButton>}
+        action={<PrimaryButton icon={<Plus className="h-4 w-4" />} onClick={() => openPanel("patient")}>{t('nuevoPaciente')}</PrimaryButton>}
       />
       <Card>
         <div className="grid gap-3 border-b border-slate-100 p-4 md:grid-cols-[minmax(260px,720px)_auto] md:items-center md:justify-between">
@@ -1315,18 +1318,18 @@ function PatientsView({
             <Search className="pointer-events-none absolute left-3 top-2.5 h-5 w-5 text-slate-400" />
             <Input className="pl-10" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Buscar paciente por nombre, email, celular, DNI/CURP, registro medico" />
           </div>
-          <SecondaryButton icon={<ChevronDown className="h-4 w-4" />} onClick={() => openPanel("patient")}>Nuevo paciente</SecondaryButton>
+          <SecondaryButton icon={<ChevronDown className="h-4 w-4" />} onClick={() => openPanel("patient")}>{t('nuevoPaciente')}</SecondaryButton>
         </div>
         <div className="overflow-x-auto">
           <table className="w-full min-w-[980px] text-left text-sm">
             <thead className="border-b border-slate-200 bg-slate-50 text-xs uppercase tracking-wide text-slate-500">
               <tr>
-                <th className="px-5 py-3 font-semibold">Nombre(s)</th>
-                <th className="px-5 py-3 font-semibold">Fecha de nacimiento</th>
-                <th className="px-5 py-3 font-semibold">Sexo</th>
-                <th className="px-5 py-3 font-semibold">Email</th>
-                <th className="px-5 py-3 font-semibold">Telefono</th>
-                <th className="px-5 py-3 font-semibold">Acciones</th>
+                <th className="px-5 py-3 font-semibold">{t('nombres')}</th>
+                <th className="px-5 py-3 font-semibold">{t('fechaDeNacimiento')}</th>
+                <th className="px-5 py-3 font-semibold">{t('sexo')}</th>
+                <th className="px-5 py-3 font-semibold">{t('email')}</th>
+                <th className="px-5 py-3 font-semibold">{t('telefono')}</th>
+                <th className="px-5 py-3 font-semibold">{t('acciones')}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
@@ -1416,9 +1419,9 @@ function PatientProfileView({
             <InfoRow label="Email" value={patient.email} />
           </div>
           <div className="mt-5 grid gap-2">
-            <PrimaryButton icon={<Plus className="h-4 w-4" />} onClick={() => startConsultation(patient.id)}>Iniciar consulta</PrimaryButton>
-            <SecondaryButton icon={<Pencil className="h-4 w-4" />} onClick={() => editPatient(patient.id)}>Editar paciente</SecondaryButton>
-            <SecondaryButton icon={<HeartPulse className="h-4 w-4" />} onClick={goToClinical}>Historia clinica</SecondaryButton>
+            <PrimaryButton icon={<Plus className="h-4 w-4" />} onClick={() => startConsultation(patient.id)}>{t('iniciarConsulta')}</PrimaryButton>
+            <SecondaryButton icon={<Pencil className="h-4 w-4" />} onClick={() => editPatient(patient.id)}>{t('editarPaciente')}</SecondaryButton>
+            <SecondaryButton icon={<HeartPulse className="h-4 w-4" />} onClick={goToClinical}>{t('historiaClinica')}</SecondaryButton>
           </div>
         </Card>
         <Card title="Alertas">
@@ -1457,7 +1460,7 @@ function ClinicalRecordView({ patient, summary, notes, openPanel, onSaved, curre
   if (patient.id >= 0) return <ClinicalEncounterView patient={patient} summary={summary} notes={notes} openPanel={openPanel} onSaved={onSaved} currentUser={currentUser} providers={providers} />;
   return (
     <div className="grid gap-6">
-      <PageHeader title="Historia clinica" subtitle={`${patient.name} · ${patient.record}`} action={<PrimaryButton icon={<Plus className="h-4 w-4" />} onClick={() => openPanel("note")}>Nueva nota</PrimaryButton>} />
+      <PageHeader title="Historia clinica" subtitle={`${patient.name} · ${patient.record}`} action={<PrimaryButton icon={<Plus className="h-4 w-4" />} onClick={() => openPanel("note")}>{t('nuevaNota')}</PrimaryButton>} />
       <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
         <StatCard label="Ultima evolucion" value="Hoy 09:42" trend="SOAP firmado por Dra. Valeria" accent="bg-brand-50 text-brand-700" icon={<FileText className="h-5 w-5" />} />
         <StatCard label="Alergias activas" value="1" trend="Penicilina - riesgo alto" accent="bg-rose-50 text-rose-700" icon={<AlertTriangle className="h-5 w-5" />} />
@@ -1487,8 +1490,8 @@ function ClinicalRecordView({ patient, summary, notes, openPanel, onSaved, curre
               <Field label="Adjuntos"><TextArea placeholder="Resultados, imagenes, consentimientos e informes externos..." /></Field>
             </div>
             <div className="flex flex-wrap justify-end gap-2">
-              <SecondaryButton icon={<Download className="h-4 w-4" />} onClick={() => window.print()}>Imprimir / PDF</SecondaryButton>
-              <PrimaryButton icon={<ShieldCheck className="h-4 w-4" />} onClick={() => openPanel("note")}>Guardar evolucion</PrimaryButton>
+              <SecondaryButton icon={<Download className="h-4 w-4" />} onClick={() => window.print()}>{t('imprimirPdf')}</SecondaryButton>
+              <PrimaryButton icon={<ShieldCheck className="h-4 w-4" />} onClick={() => openPanel("note")}>{t('guardarEvolucion')}</PrimaryButton>
             </div>
           </div>
         </Card>
@@ -1650,7 +1653,7 @@ function ClinicalEncounterView({ patient, summary, notes, openPanel, onSaved, cu
                 {providers.map((provider) => <option key={provider.id} value={provider.id}>{provider.name} - {provider.specialty}</option>)}
               </select>
             </Field>
-            <SecondaryButton icon={<MoreHorizontal className="h-4 w-4" />} onClick={() => openPanel("note")}>Nota rapida</SecondaryButton>
+            <SecondaryButton icon={<MoreHorizontal className="h-4 w-4" />} onClick={() => openPanel("note")}>{t('notaRapida')}</SecondaryButton>
             <PrimaryButton icon={<CheckCircle2 className="h-4 w-4" />} onClick={() => void saveEncounter()} disabled={saving}>{saving ? "Guardando..." : "Terminar consulta"}</PrimaryButton>
           </div>
         </div>
@@ -1735,7 +1738,7 @@ function ComplaintTab({
   return (
     <div className="grid gap-6 xl:grid-cols-[1fr_1fr]">
       <Card title="Signos vitales">
-        <div className="border-b border-slate-100 px-4 py-3 text-xs font-semibold uppercase text-slate-500">Vista cronologica editable</div>
+        <div className="border-b border-slate-100 px-4 py-3 text-xs font-semibold uppercase text-slate-500">{t('vistaCronologicaEditable')}</div>
         <VitalRow label="Estatura" value={vitals.heightM} unit="m" icon={<Activity className="h-4 w-4" />} onChange={(value) => updateVitals("heightM", value)} />
         <VitalRow label="Peso" value={vitals.weightKg} unit="kg" icon={<Activity className="h-4 w-4" />} onChange={(value) => updateVitals("weightKg", value)} />
         <VitalRow label="Masa Corporal" value={bmi} unit="kg/m2" icon={<Activity className="h-4 w-4" />} readOnly />
@@ -1801,7 +1804,7 @@ function TopographicTab({ topography, updateTopography }: { topography: Record<s
         <div className="grid gap-4">
           <Field label="Region / sistema">
             <select value={topography.region} onChange={(event) => updateTopography("region", event.target.value)} className="h-10 rounded-md border border-slate-300 bg-white px-3 text-sm text-slate-900">
-              <option value="">Busque o seleccione una region</option>
+              <option value="">{t('busqueOSeleccioneUnaRegion')}</option>
               {["Cabeza y cuello", "Torax", "Abdomen", "Columna", "Miembro superior", "Miembro inferior", "Piel y faneras"].map((item) => <option key={item}>{item}</option>)}
             </select>
           </Field>
@@ -1823,7 +1826,7 @@ function PhysicalExamTab({ physicalExam, updatePhysicalExam }: { physicalExam: R
       <div className="grid gap-4 p-5">
         <Field label="Subsistemas">
           <select value={physicalExam.subsystem} onChange={(event) => updatePhysicalExam("subsystem", event.target.value)} className="h-10 rounded-md border border-slate-300 bg-white px-3 text-sm text-slate-900">
-            <option value="">Busque o seleccione una opcion</option>
+            <option value="">{t('busqueOSeleccioneUnaOpcion')}</option>
             {["General", "Cabeza y cuello", "Cardiovascular", "Respiratorio", "Abdomen", "Neurologico", "Musculoesqueletico", "Piel"].map((item) => <option key={item}>{item}</option>)}
           </select>
         </Field>
@@ -1951,8 +1954,8 @@ function DiagnosisTreatmentTab({ diagnosisPlan, updateDiagnosisPlan, saving, sav
           <Field label="Diagnosticos CIE-10">
             <div className="grid gap-3">
               <div className="inline-flex w-fit rounded-md border border-slate-200 bg-slate-50 p-1">
-                <button type="button" onClick={() => setSearchMode("code")} className={cx("rounded px-3 py-2 text-sm font-semibold", searchMode === "code" ? "bg-brand-600 text-white shadow-sm" : "text-slate-600 hover:text-brand-700")}>Por codigo</button>
-                <button type="button" onClick={() => setSearchMode("diagnosis")} className={cx("rounded px-3 py-2 text-sm font-semibold", searchMode === "diagnosis" ? "bg-brand-600 text-white shadow-sm" : "text-slate-600 hover:text-brand-700")}>Por diagnostico</button>
+                <button type="button" onClick={() => setSearchMode("code")} className={cx("rounded px-3 py-2 text-sm font-semibold", searchMode === "code" ? "bg-brand-600 text-white shadow-sm" : "text-slate-600 hover:text-brand-700")}>{t('porCodigo')}</button>
+                <button type="button" onClick={() => setSearchMode("diagnosis")} className={cx("rounded px-3 py-2 text-sm font-semibold", searchMode === "diagnosis" ? "bg-brand-600 text-white shadow-sm" : "text-slate-600 hover:text-brand-700")}>{t('porDiagnostico')}</button>
               </div>
               {searchMode === "code" ? (
                 <Input value={codeQuery} onChange={(event) => updateCodeQuery(event.target.value)} placeholder="Ej.: M62.4, M624, J09" />
@@ -1992,7 +1995,7 @@ function DiagnosisTreatmentTab({ diagnosisPlan, updateDiagnosisPlan, saving, sav
           </div>
         </div>
       </Card>
-      <Card title="Receta de medicamentos" action={<SecondaryButton icon={<Printer className="h-4 w-4" />} onClick={() => window.print()}>Imprimir</SecondaryButton>}>
+      <Card title="Receta de medicamentos" action={<SecondaryButton icon={<Printer className="h-4 w-4" />} onClick={() => window.print()}>{t('imprimir')}</SecondaryButton>}>
         <div className="grid gap-4 p-5">
           <div className="grid gap-3 md:grid-cols-3">
             <Field label="Medicamento"><Input value={diagnosisPlan.medicationName} onChange={(event) => updateDiagnosisPlan("medicationName", event.target.value)} placeholder="Medicamentos" /></Field>
@@ -2000,7 +2003,7 @@ function DiagnosisTreatmentTab({ diagnosisPlan, updateDiagnosisPlan, saving, sav
             <Field label="Frecuencia"><Input value={diagnosisPlan.medicationFrequency} onChange={(event) => updateDiagnosisPlan("medicationFrequency", event.target.value)} placeholder="Cada 8 horas" /></Field>
           </div>
           <div className="rounded-lg border border-slate-200">
-            <div className="flex items-center justify-between border-b border-slate-200 px-3 py-2 text-xs font-bold uppercase text-slate-600">Instrucciones medicas<button type="button" onClick={applyPrescriptionTemplate} className="text-brand-600">Plantillas</button></div>
+            <div className="flex items-center justify-between border-b border-slate-200 px-3 py-2 text-xs font-bold uppercase text-slate-600">{t('instruccionesMedicas')}<button type="button" onClick={applyPrescriptionTemplate} className="text-brand-600">{t('plantillas')}</button></div>
             <EditorToolbar />
             <TextArea className="min-h-32 rounded-none border-0 focus:ring-0" value={diagnosisPlan.instructions} onChange={(event) => updateDiagnosisPlan("instructions", event.target.value)} placeholder="Empieza a escribir..." />
             <div className="flex items-center justify-between border-t border-slate-100 px-3 py-2">
@@ -2010,7 +2013,7 @@ function DiagnosisTreatmentTab({ diagnosisPlan, updateDiagnosisPlan, saving, sav
           </div>
           {templateMessage && <div className="rounded-lg border border-brand-100 bg-brand-50 p-3 text-sm text-brand-800">{templateMessage}</div>}
           <div className="rounded-lg border border-slate-200">
-            <div className="flex items-center justify-between border-b border-slate-200 px-3 py-2 text-xs font-bold uppercase text-slate-600">Plan de tratamiento</div>
+            <div className="flex items-center justify-between border-b border-slate-200 px-3 py-2 text-xs font-bold uppercase text-slate-600">{t('planDeTratamiento')}</div>
             <EditorToolbar />
             <TextArea className="min-h-32 rounded-none border-0 focus:ring-0" value={diagnosisPlan.treatmentPlan} onChange={(event) => updateDiagnosisPlan("treatmentPlan", event.target.value)} placeholder="Empieza a escribir..." />
             <div className="flex justify-end border-t border-slate-100 px-3 py-2">
@@ -2029,7 +2032,7 @@ function ChargesTab({ diagnosisPlan, updateDiagnosisPlan }: { diagnosisPlan: Rec
       <div className="grid gap-4 p-5">
         <Field label="Buscar cargos"><Input value={diagnosisPlan.chargeService} onChange={(event) => updateDiagnosisPlan("chargeService", event.target.value)} placeholder="Consulta, procedimiento, laboratorio, paquete" /></Field>
         <Field label="Monto"><Input type="number" value={diagnosisPlan.chargeAmount} onChange={(event) => updateDiagnosisPlan("chargeAmount", event.target.value)} /></Field>
-        <div className="rounded-lg border border-slate-200 p-4 text-sm text-slate-600">Los cargos se dejan preparados para facturacion. Al terminar la consulta puede emitirse boleta/factura desde Caja.</div>
+        <div className="rounded-lg border border-slate-200 p-4 text-sm text-slate-600">{t('losCargosSeDejanPreparadosPara')}</div>
       </div>
     </Card>
   );
@@ -2058,11 +2061,11 @@ function ScheduleView({
         <PageHeader
           title="Agenda"
           subtitle="Vista semanal con citas presenciales, teleconsultas y estados operativos."
-          action={<div className="flex flex-wrap gap-2"><SecondaryButton icon={<Calendar className="h-4 w-4" />} onClick={() => onSyncGoogle()}>Sincronizar Google Calendar</SecondaryButton><PrimaryButton icon={<Plus className="h-4 w-4" />} onClick={() => openPanel("appointment")}>Nueva cita</PrimaryButton></div>}
+          action={<div className="flex flex-wrap gap-2"><SecondaryButton icon={<Calendar className="h-4 w-4" />} onClick={() => onSyncGoogle()}>{t('sincronizarGoogleCalendar')}</SecondaryButton><PrimaryButton icon={<Plus className="h-4 w-4" />} onClick={() => openPanel("appointment")}>{t('nuevaCita')}</PrimaryButton></div>}
         />
         <Card>
           <div className="grid min-w-[900px] grid-cols-[90px_repeat(5,1fr)] overflow-x-auto text-sm">
-            <div className="border-b border-slate-100 bg-slate-50 p-3 font-semibold text-slate-500">Hora</div>
+            <div className="border-b border-slate-100 bg-slate-50 p-3 font-semibold text-slate-500">{t('hora')}</div>
             {["Lun 18", "Mar 19", "Mie 20", "Jue 21", "Vie 22"].map((day) => <div key={day} className="border-b border-l border-slate-100 bg-slate-50 p-3 font-semibold text-slate-700">{day}</div>)}
             {["08:00", "09:00", "10:00", "11:00", "12:00", "13:00"].map((hour) => (
               <ScheduleRow key={hour} hour={hour} appointments={appointments} onSyncGoogle={onSyncGoogle} />
@@ -2091,7 +2094,7 @@ function ScheduleRow({ hour, appointments, onSyncGoogle }: { hour: string; appoi
                   <Badge>{match.status}</Badge>
                   <Badge tone="bg-white text-brand-700">{match.type}</Badge>
                 </div>
-                <button type="button" onClick={() => onSyncGoogle(match.id)} className="mt-2 text-xs font-bold text-brand-700">Sincronizar Google</button>
+                <button type="button" onClick={() => onSyncGoogle(match.id)} className="mt-2 text-xs font-bold text-brand-700">{t('sincronizarGoogle')}</button>
               </div>
             )}
           </div>
@@ -2114,7 +2117,7 @@ function AppointmentPanel({ patients, providers, saving, onSubmit }: { patients:
 function ConsultationsView({ openPanel, goTo, selectPatient }: { openPanel: (panel: PanelKey) => void; goTo: (view: ViewKey) => void; selectPatient: (id: number) => void }) {
   return (
     <div className="grid gap-6">
-      <PageHeader title="Consultas" subtitle="Evoluciones, ordenes, recetas y estado de atencion." action={<PrimaryButton icon={<Plus className="h-4 w-4" />} onClick={() => openPanel("note")}>Nueva evolucion</PrimaryButton>} />
+      <PageHeader title="Consultas" subtitle="Evoluciones, ordenes, recetas y estado de atencion." action={<PrimaryButton icon={<Plus className="h-4 w-4" />} onClick={() => openPanel("note")}>{t('nuevaEvolucion')}</PrimaryButton>} />
       <div className="grid gap-4">
         {[
           { name: "María Rodríguez", status: "Atendida", reason: "Dolor abdominal intermitente", plan: "Plan: ecografia abdominal y control", patientId: 1 },
@@ -2131,7 +2134,7 @@ function ConsultationsView({ openPanel, goTo, selectPatient }: { openPanel: (pan
                 <p className="mt-1 text-sm text-slate-600">{item.reason}</p>
                 <p className="text-sm text-slate-500">{item.plan}</p>
               </div>
-              <SecondaryButton icon={<FileText className="h-4 w-4" />} onClick={() => { selectPatient(item.patientId); goTo("clinicalRecord" as ViewKey); }}>Abrir</SecondaryButton>
+              <SecondaryButton icon={<FileText className="h-4 w-4" />} onClick={() => { selectPatient(item.patientId); goTo("clinicalRecord" as ViewKey); }}>{t('abrir')}</SecondaryButton>
             </div>
           </Card>
         ))}
@@ -2269,16 +2272,16 @@ function ImagingAiView({ patients, providers, studies, currentUser, onReload, no
       <PageHeader
         title="Imágenes médicas + IA"
         subtitle="Orthanc/DICOM, visor clínico y preinforme MedGemma siempre sujeto a revisión humana."
-        action={<SecondaryButton icon={<ShieldCheck className="h-4 w-4" />} onClick={() => void syncOrthanc()} disabled={busy}>Sincronizar Orthanc</SecondaryButton>}
+        action={<SecondaryButton icon={<ShieldCheck className="h-4 w-4" />} onClick={() => void syncOrthanc()} disabled={busy}>{t('sincronizarOrthanc')}</SecondaryButton>}
       />
 
-      <div className="rounded-lg border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
-        Resultado preliminar generado por IA; requiere revisión profesional. El sistema no firma informes ni reemplaza el criterio médico/radiológico.
-      </div>
+      <div className="rounded-lg border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">{t('resultadoPreliminarGeneradoPor')}</div>
 
       <Card title="Carga manual garantizada">
         <div className="grid gap-4 p-5 md:grid-cols-[1fr_1fr_120px_1fr_180px] md:items-end">
           <Field label="Paciente">
+
+
             <select value={selectedPatientId} onChange={(event) => setSelectedPatientId(event.target.value)} className="h-10 rounded-md border border-slate-300 bg-white px-3 text-sm text-slate-900">
               {patients.map((patient) => <option key={patient.id} value={patient.id}>{patient.name}</option>)}
             </select>
@@ -2295,13 +2298,13 @@ function ImagingAiView({ patients, providers, studies, currentUser, onReload, no
             <Field label="Descripcion"><Input value={description} onChange={(event) => setDescription(event.target.value)} /></Field>
           </div>
         </div>
-        <div className="border-t border-slate-100 px-5 py-3 text-sm text-slate-600">
-          Acepta DICOM, JPG, PNG, PDF y TIFF. Si Orthanc aun no recibio el estudio, DelMat crea un StudyInstanceUID interno y lo deja pendiente de sincronizacion PACS.
-        </div>
+        <div className="border-t border-slate-100 px-5 py-3 text-sm text-slate-600">{t('aceptaDicomJpgPngPdfYTiffSiOrt')}</div>
       </Card>
 
       <div className="grid gap-6 xl:grid-cols-[1.15fr_0.85fr]">
         <Card title="Estudios DICOM vinculados">
+
+
           <div className="overflow-x-auto">
             <table className="w-full min-w-[820px] text-left text-sm">
               <thead className="border-b border-slate-200 bg-slate-50 text-xs uppercase tracking-wide text-slate-500">
@@ -2329,17 +2332,17 @@ function ImagingAiView({ patients, providers, studies, currentUser, onReload, no
             <div className="grid min-h-64 place-items-center rounded-lg border border-slate-200 bg-slate-950 text-center text-white">
               <div>
                 <Activity className="mx-auto h-10 w-10 text-brand-100" />
-                <p className="mt-3 font-semibold">Visor Orthanc / DICOMweb</p>
+                <p className="mt-3 font-semibold">{t('visorOrthancDicomweb')}</p>
                 <p className="mt-1 text-sm text-slate-300">{selectedStudy?.studyUid || "StudyInstanceUID pendiente"}</p>
               </div>
             </div>
             <div className="grid gap-2 rounded-lg border border-slate-200 p-4 text-sm">
-              <p className="font-semibold text-slate-900">Preinforme IA no validado</p>
-              <p className="text-slate-600">El análisis requiere MEDGEMMA_ENDPOINT o AI Gateway configurado; sin credenciales queda pendiente y no genera hallazgos ficticios.</p>
+              <p className="font-semibold text-slate-900">{t('preinformeIaNoValidado')}</p>
+              <p className="text-slate-600">{t('elAnlisisRequiereMedgemmaendpo')}</p>
               <div className="flex flex-wrap gap-2">
                 <PrimaryButton icon={<Activity className="h-4 w-4" />} onClick={() => void analyzeStudy()} disabled={busy || !selectedStudy}>{busy ? "Procesando..." : "Analizar con IA"}</PrimaryButton>
-                <SecondaryButton icon={<CheckCircle2 className="h-4 w-4" />} onClick={() => void reviewLastAnalysis()} disabled={busy || !lastAnalysisId}>Aceptar borrador</SecondaryButton>
-                <SecondaryButton icon={<FileText className="h-4 w-4" />} onClick={() => window.print()}>Imprimir informe</SecondaryButton>
+                <SecondaryButton icon={<CheckCircle2 className="h-4 w-4" />} onClick={() => void reviewLastAnalysis()} disabled={busy || !lastAnalysisId}>{t('aceptarBorrador')}</SecondaryButton>
+                <SecondaryButton icon={<FileText className="h-4 w-4" />} onClick={() => window.print()}>{t('imprimirInforme')}</SecondaryButton>
               </div>
             </div>
           </div>
@@ -2356,8 +2359,8 @@ function TelemedicineView() {
         <div className="flex h-full min-h-[620px] flex-col">
           <div className="flex items-center justify-between border-b border-white/10 px-5 py-3 text-white">
             <div>
-              <p className="text-sm font-semibold">Sala virtual · Lucía Fernández</p>
-              <p className="text-xs text-slate-400">Consentimiento firmado · Enlace unico activo</p>
+              <p className="text-sm font-semibold">{t('salaVirtualLucaFernndez')}</p>
+              <p className="text-xs text-slate-400">{t('consentimientoFirmadoEnlaceUni')}</p>
             </div>
             <Badge tone="bg-rose-500/20 text-rose-100">00:15:32</Badge>
           </div>
@@ -2367,22 +2370,22 @@ function TelemedicineView() {
           <div className="flex h-20 items-center justify-center gap-3 border-t border-white/10 bg-slate-950">
             <HeaderAction label="Camara" icon={<Video className="h-4 w-4" />} />
             <HeaderAction label="Chat" icon={<MessageCircle className="h-4 w-4" />} />
-            <button className="flex h-11 w-20 items-center justify-center rounded-md bg-rose-600 text-white transition hover:bg-rose-700">Salir</button>
+            <button className="flex h-11 w-20 items-center justify-center rounded-md bg-rose-600 text-white transition hover:bg-rose-700">{t('salir')}</button>
           </div>
         </div>
       </Card>
       <div className="grid gap-6">
         <Card title="Chat medico-paciente">
           <div className="grid gap-3 p-4">
-            <div className="rounded-lg bg-slate-100 p-3 text-sm text-slate-700">Paciente: Adjunte fotos de la lesion.</div>
-            <div className="rounded-lg bg-brand-50 p-3 text-sm text-brand-800">Medico: Revisadas. Continuamos con el plan.</div>
+            <div className="rounded-lg bg-slate-100 p-3 text-sm text-slate-700">{t('pacienteAdjunteFotosDeLaLesion')}</div>
+            <div className="rounded-lg bg-brand-50 p-3 text-sm text-brand-800">{t('medicoRevisadasContinuamosConE')}</div>
             <Input placeholder="Escribir mensaje" />
           </div>
         </Card>
         <Card title="Nota vinculada">
           <div className="grid gap-4 p-4">
             <TextArea placeholder="Indicaciones postconsulta" />
-            <PrimaryButton icon={<Download className="h-4 w-4" />} onClick={() => window.print()}>Imprimir / PDF</PrimaryButton>
+            <PrimaryButton icon={<Download className="h-4 w-4" />} onClick={() => window.print()}>{t('imprimirPdf')}</PrimaryButton>
           </div>
         </Card>
       </div>
@@ -2406,7 +2409,7 @@ function BillingView({ invoices, patientLookup, onCreateDraft }: { invoices: Raw
   });
   return (
     <div className="grid gap-6">
-      <PageHeader title="Facturacion" subtitle="Boletas, facturas, deuda pendiente y comprobantes electronicos." action={<PrimaryButton icon={<Plus className="h-4 w-4" />} onClick={onCreateDraft}>Nueva factura</PrimaryButton>} />
+      <PageHeader title="Facturacion" subtitle="Boletas, facturas, deuda pendiente y comprobantes electronicos." action={<PrimaryButton icon={<Plus className="h-4 w-4" />} onClick={onCreateDraft}>{t('nuevaFactura')}</PrimaryButton>} />
       <div className="grid gap-4 md:grid-cols-3">
         <StatCard label="Ingresos facturados" value={formatCurrency(totalRevenue)} trend={`${invoices.length} comprobantes`} accent="bg-emerald-50 text-emerald-700" icon={<DollarSign className="h-5 w-5" />} />
         <StatCard label="Pendiente" value={formatCurrency(pendingRevenue)} trend="Saldo por cobrar" accent="bg-amber-50 text-amber-700" icon={<FileText className="h-5 w-5" />} />
@@ -2420,7 +2423,7 @@ function BillingView({ invoices, patientLookup, onCreateDraft }: { invoices: Raw
 function ProductsView({ products, openPanel }: { products: Product[]; openPanel: (panel: PanelKey) => void }) {
   return (
     <div className="grid gap-6">
-      <PageHeader title="Productos y servicios" subtitle="Precios, SKU, inventario por sede y estado activo." action={<PrimaryButton icon={<Plus className="h-4 w-4" />} onClick={() => openPanel("product")}>Nuevo item</PrimaryButton>} />
+      <PageHeader title="Productos y servicios" subtitle="Precios, SKU, inventario por sede y estado activo." action={<PrimaryButton icon={<Plus className="h-4 w-4" />} onClick={() => openPanel("product")}>{t('nuevoItem')}</PrimaryButton>} />
       <Card>
         <div className="overflow-x-auto">
           <table className="w-full min-w-[780px] text-left text-sm">
@@ -2474,7 +2477,7 @@ function CashView({
 
   return (
     <div className="grid gap-6">
-      <PageHeader title="Caja y pagos" subtitle="Cobros, metodos de pago, cierre de caja, deuda pendiente y ticketera ESC/POS." action={<PrimaryButton icon={<CreditCard className="h-4 w-4" />} onClick={onRegisterPayment}>Registrar pago</PrimaryButton>} />
+      <PageHeader title="Caja y pagos" subtitle="Cobros, metodos de pago, cierre de caja, deuda pendiente y ticketera ESC/POS." action={<PrimaryButton icon={<CreditCard className="h-4 w-4" />} onClick={onRegisterPayment}>{t('registrarPago')}</PrimaryButton>} />
       <div className="grid gap-4 md:grid-cols-4">
         <StatCard label="Efectivo" value={formatCurrency(byMethod("efectivo"))} trend={`${payments.length} pagos`} accent="bg-emerald-50 text-emerald-700" icon={<DollarSign className="h-5 w-5" />} />
         <StatCard label="Tarjeta" value={formatCurrency(byMethod("tarjeta"))} trend="POS/pasarela" accent="bg-brand-50 text-brand-700" icon={<CreditCard className="h-5 w-5" />} />
@@ -2490,12 +2493,12 @@ function CashView({
             <InfoRow label="Esperado" value={formatCurrency(latestSession?.expected_amount)} />
             <InfoRow label="Ticketera" value="ESC/POS preparada" />
             <div className="rounded-lg border border-slate-200 bg-slate-50 p-3">
-              <p className="font-semibold text-slate-900">Ticket desde backend</p>
-              <p className="mt-1 text-slate-600">Paciente, servicio, medico, monto, metodo de pago y QR quedan en PrintJob.</p>
+              <p className="font-semibold text-slate-900">{t('ticketDesdeBackend')}</p>
+              <p className="mt-1 text-slate-600">{t('pacienteServicioMedicoMontoMet')}</p>
             </div>
             <div className="flex gap-2">
-              <SecondaryButton icon={<Ticket className="h-4 w-4" />} onClick={onPrintTicket}>Imprimir ticket</SecondaryButton>
-              <PrimaryButton icon={<CheckCircle2 className="h-4 w-4" />} onClick={onCreateSession}>Abrir turno</PrimaryButton>
+              <SecondaryButton icon={<Ticket className="h-4 w-4" />} onClick={onPrintTicket}>{t('imprimirTicket')}</SecondaryButton>
+              <PrimaryButton icon={<CheckCircle2 className="h-4 w-4" />} onClick={onCreateSession}>{t('abrirTurno')}</PrimaryButton>
             </div>
           </div>
         </Card>
@@ -2511,7 +2514,7 @@ function CRMView({ leads, onCreateLead }: { leads: RawRecord[]; onCreateLead: ()
   }));
   return (
     <div className="grid gap-6">
-      <PageHeader title="CRM y leads" subtitle="Canales, embudo de conversion y seguimiento comercial." action={<PrimaryButton icon={<Plus className="h-4 w-4" />} onClick={onCreateLead}>Nuevo lead</PrimaryButton>} />
+      <PageHeader title="CRM y leads" subtitle="Canales, embudo de conversion y seguimiento comercial." action={<PrimaryButton icon={<Plus className="h-4 w-4" />} onClick={onCreateLead}>{t('nuevoLead')}</PrimaryButton>} />
       <div className="grid gap-4 overflow-x-auto xl:grid-cols-4">
         {columns.map((column) => (
           <Card key={column.title} title={`${column.title} (${column.rows.length})`}>
@@ -2519,7 +2522,7 @@ function CRMView({ leads, onCreateLead }: { leads: RawRecord[]; onCreateLead: ()
               {(column.rows.length ? column.rows : [{ id: `${column.title}-empty`, full_name: "Sin leads", acquisition_channel: "pendiente", notes: "Cree un lead para este estado" }]).map((row) => (
                 <div key={row.id} className="rounded-lg border border-slate-200 bg-white p-4 shadow-sm">
                   <p className="font-semibold text-slate-900">{row.full_name}</p>
-                  <p className="mt-1 text-sm text-slate-500">Canal: {row.acquisition_channel ?? "otro"} · {row.notes ?? "Sin notas"}</p>
+                  <p className="mt-1 text-sm text-slate-500">{t('canal')}{row.acquisition_channel ?? "otro"} · {row.notes ?? "Sin notas"}</p>
                 </div>
               ))}
             </div>
@@ -2540,7 +2543,7 @@ function MarketingView({ campaigns, messages, onCreateCampaign }: { campaigns: R
   ]);
   return (
     <div className="grid gap-6">
-      <PageHeader title="Marketing y mensajes" subtitle="Segmentos, recordatorios, cumpleanos y campanas." action={<PrimaryButton icon={<Mail className="h-4 w-4" />} onClick={onCreateCampaign}>Nueva campana</PrimaryButton>} />
+      <PageHeader title="Marketing y mensajes" subtitle="Segmentos, recordatorios, cumpleanos y campanas." action={<PrimaryButton icon={<Mail className="h-4 w-4" />} onClick={onCreateCampaign}>{t('nuevaCampana')}</PrimaryButton>} />
       <div className="grid gap-6 xl:grid-cols-[0.8fr_1.2fr]">
         <Card title="Segmentos activos">
           <SimpleList rows={campaigns.length ? campaigns.map((campaign) => `${campaign.name} · ${campaign.channel} · ${campaign.status}`) : ["Sin campanas: cree una campana borrador y configure canal real antes de enviar"]} />
@@ -2561,7 +2564,7 @@ function HospitalizationView({ admissions, patientLookup, onCreateAdmission }: {
   ]);
   return (
     <div className="grid gap-6">
-      <PageHeader title="Hospitalizacion" subtitle="Admisiones, evolucion diaria, ordenes, enfermeria y alta." action={<PrimaryButton icon={<Plus className="h-4 w-4" />} onClick={onCreateAdmission}>Nueva admision</PrimaryButton>} />
+      <PageHeader title="Hospitalizacion" subtitle="Admisiones, evolucion diaria, ordenes, enfermeria y alta." action={<PrimaryButton icon={<Plus className="h-4 w-4" />} onClick={onCreateAdmission}>{t('nuevaAdmision')}</PrimaryButton>} />
       <div className="grid gap-4 md:grid-cols-4">
         <StatCard label="Admitidos" value={formatCount(admissions.length)} trend="Ingresos activos" accent="bg-brand-50 text-brand-700" icon={<ClipboardList className="h-5 w-5" />} />
         <StatCard label="Estancia media" value="Configurable" trend="Se calcula con fechas de admision/alta" accent="bg-emerald-50 text-emerald-700" icon={<BarChart3 className="h-5 w-5" />} />
@@ -2576,13 +2579,13 @@ function HospitalizationView({ admissions, patientLookup, onCreateAdmission }: {
 function BedsView({ beds }: { beds: BedRow[] }) {
   return (
     <div className="grid gap-6">
-      <PageHeader title="Camas y habitaciones" subtitle="Mapa de ocupacion por piso, servicio y estado de cama." action={<SecondaryButton icon={<Download className="h-4 w-4" />}>Reporte ocupacion</SecondaryButton>} />
+      <PageHeader title="Camas y habitaciones" subtitle="Mapa de ocupacion por piso, servicio y estado de cama." action={<SecondaryButton icon={<Download className="h-4 w-4" />}>{t('reporteOcupacion')}</SecondaryButton>} />
       <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-5">
         {beds.map((bed) => (
           <Card key={bed.code} className="overflow-hidden">
             <div className={cx("border-b px-4 py-3", bed.status === "ocupada" ? "bg-rose-50 border-rose-100" : bed.status === "libre" ? "bg-emerald-50 border-emerald-100" : "bg-slate-50 border-slate-100")}>
               <div className="flex items-center justify-between gap-2">
-                <p className="font-bold text-slate-900">Cama {bed.code}</p>
+                <p className="font-bold text-slate-900">{t('cama')}{bed.code}</p>
                 <Badge>{bed.status}</Badge>
               </div>
             </div>
@@ -2601,7 +2604,7 @@ function BedsView({ beds }: { beds: BedRow[] }) {
 function ReportsView({ onExport }: { onExport: () => void }) {
   return (
     <div className="grid gap-6">
-      <PageHeader title="Reportes" subtitle="Descargas por periodo, sede, profesional, especialidad y servicio." action={<PrimaryButton icon={<Download className="h-4 w-4" />} onClick={onExport}>Exportar CSV</PrimaryButton>} />
+      <PageHeader title="Reportes" subtitle="Descargas por periodo, sede, profesional, especialidad y servicio." action={<PrimaryButton icon={<Download className="h-4 w-4" />} onClick={onExport}>{t('exportarCsv')}</PrimaryButton>} />
       <div className="grid gap-4 md:grid-cols-3">
         {["Ingresos por profesional", "Citas por estado", "Diagnosticos frecuentes", "Productividad por sede", "Inventario valorizado", "Auditoria clinica"].map((report) => (
           <Card key={report} className="p-5">
@@ -2609,7 +2612,7 @@ function ReportsView({ onExport }: { onExport: () => void }) {
               <p className="font-semibold text-slate-900">{report}</p>
               <Download className="h-4 w-4 text-brand-700" />
             </div>
-            <p className="mt-2 text-sm text-slate-500">CSV, Excel y PDF</p>
+            <p className="mt-2 text-sm text-slate-500">{t('csvExcelYPdf')}</p>
           </Card>
         ))}
       </div>
@@ -2622,7 +2625,7 @@ function AnalyticsView({ overview }: { overview: DashboardOverview | null }) {
   const revenueData = (overview?.revenue_by_branch ?? []).map((item) => [item.branch, Number(item.amount ?? 0)] as [string, number]);
   return (
     <div className="grid gap-6">
-      <PageHeader title="Analitica avanzada" subtitle="Filtros clinicos y administrativos preparados para modelos predictivos." action={<SecondaryButton icon={<BarChart3 className="h-4 w-4" />}>Filtros</SecondaryButton>} />
+      <PageHeader title="Analitica avanzada" subtitle="Filtros clinicos y administrativos preparados para modelos predictivos." action={<SecondaryButton icon={<BarChart3 className="h-4 w-4" />}>{t('filtros')}</SecondaryButton>} />
       <div className="grid gap-6 xl:grid-cols-2">
         <Card title="Diagnosticos frecuentes">
           {diagnosisData.length ? <ChartBars data={diagnosisData} /> : <SimpleList rows={["Sin diagnosticos registrados"]} />}
@@ -2638,7 +2641,7 @@ function AnalyticsView({ overview }: { overview: DashboardOverview | null }) {
 function ClinicalTemplatesView({ templates, onCreateTemplate }: { templates: ClinicalTemplateRow[]; onCreateTemplate: () => void }) {
   return (
     <div className="grid gap-6">
-      <PageHeader title="Plantillas clínicas" subtitle="Formatos por especialidad compatibles con esquemas JSON tipo OpenMRS Form Engine." action={<PrimaryButton icon={<Plus className="h-4 w-4" />} onClick={onCreateTemplate}>Nueva plantilla</PrimaryButton>} />
+      <PageHeader title="Plantillas clínicas" subtitle="Formatos por especialidad compatibles con esquemas JSON tipo OpenMRS Form Engine." action={<PrimaryButton icon={<Plus className="h-4 w-4" />} onClick={onCreateTemplate}>{t('nuevaPlantilla')}</PrimaryButton>} />
       <div className="grid gap-4 xl:grid-cols-2">
         {(templates.length ? templates : clinicalTemplates).map((template) => (
           <Card key={template.code} className="p-5">
@@ -2740,18 +2743,18 @@ function TerminologyCdssView() {
 
   return (
     <div className="grid gap-6">
-      <PageHeader title="Terminologia + CDSS" subtitle="CIE-10, SNOMED CT, RxNorm/OpenFDA y alertas clinicas antes de firmar recetas." action={<div className="flex flex-wrap gap-2"><SecondaryButton icon={<Search className="h-4 w-4" />} onClick={() => void searchTerminology()}>Buscar CIE-10</SecondaryButton><SecondaryButton icon={<Download className="h-4 w-4" />} onClick={() => void importFromUrl()} disabled={importingUrl}>{importingUrl ? "Actualizando..." : "Importar/Actualizar CIE-10"}</SecondaryButton><label className="inline-flex h-10 cursor-pointer items-center gap-2 rounded-md border border-slate-300 bg-white px-4 text-sm font-semibold text-slate-700 shadow-sm transition hover:bg-slate-50"><Upload className="h-4 w-4" />Importar CSV<input type="file" accept=".csv,text/csv" className="sr-only" onChange={importCsv} /></label></div>} />
+      <PageHeader title="Terminologia + CDSS" subtitle="CIE-10, SNOMED CT, RxNorm/OpenFDA y alertas clinicas antes de firmar recetas." action={<div className="flex flex-wrap gap-2"><SecondaryButton icon={<Search className="h-4 w-4" />} onClick={() => void searchTerminology()}>{t('buscarCie10')}</SecondaryButton><SecondaryButton icon={<Download className="h-4 w-4" />} onClick={() => void importFromUrl()} disabled={importingUrl}>{importingUrl ? "Actualizando..." : "Importar/Actualizar CIE-10"}</SecondaryButton><label className="inline-flex h-10 cursor-pointer items-center gap-2 rounded-md border border-slate-300 bg-white px-4 text-sm font-semibold text-slate-700 shadow-sm transition hover:bg-slate-50"><Upload className="h-4 w-4" />Importar CSV<input type="file" accept=".csv,text/csv" className="sr-only" onChange={importCsv} /></label></div>} />
       <Card className="p-4">
         <div className="mb-3 inline-flex w-fit rounded-md border border-slate-200 bg-slate-50 p-1">
-          <button type="button" onClick={() => setMode("code")} className={cx("rounded px-3 py-2 text-sm font-semibold", mode === "code" ? "bg-brand-600 text-white shadow-sm" : "text-slate-600 hover:text-brand-700")}>Por codigo</button>
-          <button type="button" onClick={() => setMode("diagnosis")} className={cx("rounded px-3 py-2 text-sm font-semibold", mode === "diagnosis" ? "bg-brand-600 text-white shadow-sm" : "text-slate-600 hover:text-brand-700")}>Por diagnostico</button>
+          <button type="button" onClick={() => setMode("code")} className={cx("rounded px-3 py-2 text-sm font-semibold", mode === "code" ? "bg-brand-600 text-white shadow-sm" : "text-slate-600 hover:text-brand-700")}>{t('porCodigo')}</button>
+          <button type="button" onClick={() => setMode("diagnosis")} className={cx("rounded px-3 py-2 text-sm font-semibold", mode === "diagnosis" ? "bg-brand-600 text-white shadow-sm" : "text-slate-600 hover:text-brand-700")}>{t('porDiagnostico')}</button>
         </div>
         <div className="grid gap-3 md:grid-cols-[1fr_auto]">
           <Input value={query} onChange={(event) => setQuery(event.target.value)} placeholder={mode === "code" ? "Buscar por codigo: M62.4, M624, J09, J029" : "Buscar por diagnostico: contractura, gripe, faringitis"} />
-          <PrimaryButton icon={<Search className="h-4 w-4" />} onClick={() => void searchTerminology()}>Buscar</PrimaryButton>
+          <PrimaryButton icon={<Search className="h-4 w-4" />} onClick={() => void searchTerminology()}>{t('buscar')}</PrimaryButton>
         </div>
         <div className="mt-3 grid gap-2">
-          <label className="text-xs font-bold uppercase text-slate-500">Fuente CSV CIE-10 para actualizar catalogo</label>
+          <label className="text-xs font-bold uppercase text-slate-500">{t('fuenteCsvCie10ParaActualizarCa')}</label>
           <Input value={catalogUrl} onChange={(event) => setCatalogUrl(event.target.value)} placeholder="https://raw.githubusercontent.com/.../cie10.csv" />
         </div>
         <p className="mt-2 text-sm text-slate-500">{status}</p>
@@ -2766,13 +2769,13 @@ function TerminologyCdssView() {
         <Card title="Prueba de seguridad">
           <div className="grid gap-3 p-4 text-sm">
             <div className="rounded-lg border border-rose-200 bg-rose-50 p-3 text-rose-800">
-              <p className="font-semibold">Alergia medicamentosa</p>
-              <p className="mt-1">Maria Rodriguez registra alergia a penicilina. Al agregar amoxicilina, el sistema exige revision y justificacion.</p>
+              <p className="font-semibold">{t('alergiaMedicamentosa')}</p>
+              <p className="mt-1">{t('mariaRodriguezRegistraAlergiaA')}</p>
             </div>
             <InfoRow label="Endpoint" value="/api/cdss/evaluate-prescription" />
             <InfoRow label="Accion" value="warn_require_justification" />
             <div className="rounded-lg border border-slate-200 bg-white p-3 text-slate-700">{safetyStatus}</div>
-            <PrimaryButton icon={<ShieldCheck className="h-4 w-4" />} onClick={() => void validateSafety()}>Validar receta</PrimaryButton>
+            <PrimaryButton icon={<ShieldCheck className="h-4 w-4" />} onClick={() => void validateSafety()}>{t('validarReceta')}</PrimaryButton>
           </div>
         </Card>
       </div>
@@ -2955,73 +2958,126 @@ function SettingsView() {
   }, []);
 
   const updateGeneral = (key: keyof AdvancedSettings["general"], value: string) => {
-    setSettings((current) => ({ ...current, general: { ...current.general, [key]: value } }));
+    setSettings((current) => {
+      const general = { ...current.general };
+      Reflect.set(general, key, value);
+      return { ...current, general };
+    });
   };
 
   const updateBranch = (index: number, key: keyof BranchSetting, value: string | boolean) => {
     setSettings((current) => {
-      const branches = [...current.branches];
-      branches[index] = { ...branches[index], [key]: value };
+      const branches = current.branches.map((b, i) => {
+        if (i === index) {
+          const newBranch = { ...b };
+          Reflect.set(newBranch, key, value);
+          return newBranch;
+        }
+        return b;
+      });
       return { ...current, branches };
     });
   };
 
   const updateShift = (index: number, key: keyof AdvancedSettings["staff"]["shifts"][number], value: string | number | boolean) => {
     setSettings((current) => {
-      const shifts = [...current.staff.shifts];
-      shifts[index] = { ...shifts[index], [key]: value };
+      const shifts = current.staff.shifts.map((s, i) => {
+        if (i === index) {
+          const newShift = { ...s };
+          Reflect.set(newShift, key, value);
+          return newShift;
+        }
+        return s;
+      });
       return { ...current, staff: { ...current.staff, shifts } };
     });
   };
 
   const updateTemplateEditor = (key: keyof AdvancedSettings["clinical"]["template_editors"], value: string) => {
-    setSettings((current) => ({ ...current, clinical: { ...current.clinical, template_editors: { ...current.clinical.template_editors, [key]: value } } }));
+    setSettings((current) => {
+      const templateEditors = { ...current.clinical.template_editors };
+      Reflect.set(templateEditors, key, value);
+      return { ...current, clinical: { ...current.clinical, template_editors: templateEditors } };
+    });
   };
 
   const updateAppointmentType = (index: number, key: keyof AdvancedSettings["agenda"]["appointment_types"][number], value: string | number | boolean) => {
     setSettings((current) => {
-      const appointmentTypes = [...current.agenda.appointment_types];
-      appointmentTypes[index] = { ...appointmentTypes[index], [key]: value };
+      const appointmentTypes = current.agenda.appointment_types.map((a, i) => {
+        if (i === index) {
+          const newAppointmentType = { ...a };
+          Reflect.set(newAppointmentType, key, value);
+          return newAppointmentType;
+        }
+        return a;
+      });
       return { ...current, agenda: { ...current.agenda, appointment_types: appointmentTypes } };
     });
   };
 
   const updateInsurance = (index: number, key: keyof AdvancedSettings["billing"]["insurance_plans"][number], value: string | number | boolean) => {
     setSettings((current) => {
-      const insurancePlans = [...current.billing.insurance_plans];
-      insurancePlans[index] = { ...insurancePlans[index], [key]: value };
+      const insurancePlans = current.billing.insurance_plans.map((p, i) => {
+        if (i === index) {
+          const newPlan = { ...p };
+          Reflect.set(newPlan, key, value);
+          return newPlan;
+        }
+        return p;
+      });
       return { ...current, billing: { ...current.billing, insurance_plans: insurancePlans } };
     });
   };
 
   const updateIntegration = (index: number, key: keyof AdvancedSettings["integrations"]["items"][number], value: string | boolean) => {
     setSettings((current) => {
-      const items = [...current.integrations.items];
-      items[index] = { ...items[index], [key]: value, status: key === "enabled" ? (value ? "activo" : "pendiente") : items[index].status };
+      const items = current.integrations.items.map((it, i) => {
+        if (i === index) {
+          const newItem = { ...it };
+          Reflect.set(newItem, key, value);
+          if (key === "enabled") {
+            Reflect.set(newItem, "status", value ? "activo" : "pendiente");
+          }
+          return newItem;
+        }
+        return it;
+      });
       return { ...current, integrations: { ...current.integrations, items } };
     });
   };
 
   const updateOnlineBooking = (key: keyof AdvancedSettings["agenda"]["online_booking"], value: string | boolean | Record<string, boolean>) => {
-    setSettings((current) => ({ ...current, agenda: { ...current.agenda, online_booking: { ...current.agenda.online_booking, [key]: value } } }));
+    setSettings((current) => {
+      const onlineBooking = { ...current.agenda.online_booking };
+      Reflect.set(onlineBooking, key, value);
+      return { ...current, agenda: { ...current.agenda, online_booking: onlineBooking } };
+    });
   };
 
   const updateRequiredPatientData = (key: string, value: boolean) => {
-    setSettings((current) => ({
-      ...current,
-      agenda: {
-        ...current.agenda,
-        online_booking: {
-          ...current.agenda.online_booking,
-          required_patient_data: { ...current.agenda.online_booking.required_patient_data, [key]: value },
+    setSettings((current) => {
+      const requiredPatientData = { ...current.agenda.online_booking.required_patient_data };
+      Reflect.set(requiredPatientData, key, value);
+      return {
+        ...current,
+        agenda: {
+          ...current.agenda,
+          online_booking: {
+            ...current.agenda.online_booking,
+            required_patient_data: requiredPatientData,
+          },
         },
-      },
-    }));
+      };
+    });
   };
 
   const updateLabelText = (group: string, value: string) => {
-    const labels = value.split(",").map((item) => item.trim()).filter(Boolean);
-    setSettings((current) => ({ ...current, clinical: { ...current.clinical, labels: { ...current.clinical.labels, [group]: labels } } }));
+    const labelsArray = value.split(",").map((item) => item.trim()).filter(Boolean);
+    setSettings((current) => {
+      const labels = { ...current.clinical.labels };
+      Reflect.set(labels, group, labelsArray);
+      return { ...current, clinical: { ...current.clinical, labels } };
+    });
   };
 
   const persistSettings = async (showMessage = true) => {
@@ -3131,7 +3187,7 @@ function SettingsView() {
               <div className="flex items-end"><Toggle checked={branch.is_active ?? true} onChange={(checked) => updateBranch(index, "is_active", checked)} label="Activa" /></div>
             </div>
           ))}
-          <SecondaryButton icon={<Plus className="h-4 w-4" />} onClick={() => setSettings((current) => ({ ...current, branches: [...current.branches, { name: "Nueva sede", code: "", address: "", phone: "", hours: "Lun-Vie 08:00-18:00", timezone: "America/Lima", is_active: true }] }))}>Agregar sede</SecondaryButton>
+          <SecondaryButton icon={<Plus className="h-4 w-4" />} onClick={() => setSettings((current) => ({ ...current, branches: [...current.branches, { name: "Nueva sede", code: "", address: "", phone: "", hours: "Lun-Vie 08:00-18:00", timezone: "America/Lima", is_active: true }] }))}>{t('agregarSede')}</SecondaryButton>
         </div>
       </Card>
     );
@@ -3193,7 +3249,7 @@ function SettingsView() {
                 <Field label="Min/consulta"><Input type="number" value={shift.consultation_minutes} onChange={(e) => updateShift(index, "consultation_minutes", Number(e.target.value))} /></Field>
               </div>
             ))}
-            <SecondaryButton icon={<Plus className="h-4 w-4" />} onClick={() => setSettings((current) => ({ ...current, staff: { ...current.staff, shifts: [...current.staff.shifts, { specialist: "Nuevo profesional", morning: true, afternoon: false, night: false, vacation: "Sin vacaciones", consultation_minutes: 30 }] } }))}>Agregar horario</SecondaryButton>
+            <SecondaryButton icon={<Plus className="h-4 w-4" />} onClick={() => setSettings((current) => ({ ...current, staff: { ...current.staff, shifts: [...current.staff.shifts, { specialist: "Nuevo profesional", morning: true, afternoon: false, night: false, vacation: "Sin vacaciones", consultation_minutes: 30 }] } }))}>{t('agregarHorario')}</SecondaryButton>
           </div>
         </Card>
       );
@@ -3209,8 +3265,8 @@ function SettingsView() {
                 <Field label="Cuenta del paciente"><Input value={booking.patient_account_link} onChange={(e) => updateOnlineBooking("patient_account_link", e.target.value)} /></Field>
               </div>
               <div className="flex flex-wrap gap-2">
-                <SecondaryButton icon={<Download className="h-4 w-4" />} onClick={() => { void navigator.clipboard?.writeText(booking.general_link); setSaveStatus("Enlace general copiado"); }}>Copiar enlace</SecondaryButton>
-                <SecondaryButton icon={<Send className="h-4 w-4" />} onClick={() => setSaveStatus("Enlace listo para compartir por WhatsApp, email o portal")}>Compartir</SecondaryButton>
+                <SecondaryButton icon={<Download className="h-4 w-4" />} onClick={() => { void navigator.clipboard?.writeText(booking.general_link); setSaveStatus("Enlace general copiado"); }}>{t('copiarEnlace')}</SecondaryButton>
+                <SecondaryButton icon={<Send className="h-4 w-4" />} onClick={() => setSaveStatus("Enlace listo para compartir por WhatsApp, email o portal")}>{t('compartir')}</SecondaryButton>
               </div>
             </div>
           </Card>
@@ -3227,9 +3283,9 @@ function SettingsView() {
             <div className="grid gap-4 p-5">
               <Field label="Metodo de confirmacion">
                 <select value={booking.confirmation_method} onChange={(e) => updateOnlineBooking("confirmation_method", e.target.value)} className="h-10 rounded-md border border-slate-300 bg-white px-3 text-sm text-slate-900">
-                  <option value="sms">SMS</option>
-                  <option value="email">Email</option>
-                  <option value="none">Sin confirmar</option>
+                  <option value="sms">{t('sms')}</option>
+                  <option value="email">{t('email')}</option>
+                  <option value="none">{t('sinConfirmar')}</option>
                 </select>
               </Field>
               <div className="flex flex-wrap gap-4">
@@ -3247,7 +3303,7 @@ function SettingsView() {
         <Card title="Mis etiquetas">
           <div className="grid gap-4 p-5 xl:grid-cols-2">
             {Object.entries(settings.clinical.labels).map(([group, labels]) => (
-              <Field key={group} label={labelGroupTitles[group] ?? group}>
+              <Field key={group} label={Object.getOwnPropertyDescriptor(labelGroupTitles, group)?.value ?? group}>
                 <TextArea value={labels.join(", ")} onChange={(e) => updateLabelText(group, e.target.value)} />
               </Field>
             ))}
@@ -3283,18 +3339,18 @@ function SettingsView() {
         <aside className="rounded-lg border border-slate-200 bg-white shadow-sm">
           <div className="flex items-center justify-between border-b border-slate-100 px-4 py-4">
             <div>
-              <p className="text-lg font-bold text-brand-900">Configuracion de la clinica</p>
-              <p className="text-xs text-slate-500">Basico, usuarios, agenda y HCE.</p>
+              <p className="text-lg font-bold text-brand-900">{t('configuracionDeLaClinica')}</p>
+              <p className="text-xs text-slate-500">{t('basicoUsuariosAgendaYHce')}</p>
             </div>
             <button className="grid h-9 w-9 place-items-center rounded-md border border-slate-200 text-brand-800 hover:bg-brand-50" onClick={() => setClinicSection("home")}><ChevronDown className="h-5 w-5" /></button>
           </div>
-          <div className="px-4 py-3 text-sm font-bold text-brand-900">Basico</div>
+          <div className="px-4 py-3 text-sm font-bold text-brand-900">{t('basico')}</div>
           {clinicSettingsMenu.map((item) => <SettingsMenuRow key={item.key} active={clinicSection === item.key} icon={item.icon} label={item.label} onClick={() => setClinicSection(item.key)} />)}
         </aside>
         <main className="grid content-start gap-5">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex items-center gap-2 text-sm text-slate-500">
-              <button className="font-semibold text-brand-700" onClick={() => setClinicSection("home")}>Configuraciones</button>
+              <button className="font-semibold text-brand-700" onClick={() => setClinicSection("home")}>{t('configuraciones')}</button>
               <ChevronRight className="h-4 w-4" />
               <span className="font-semibold text-slate-800">{currentMenu?.label ?? "Basico"}</span>
             </div>
@@ -3331,8 +3387,7 @@ function SettingsView() {
           ))}
         </div>
       </div>
-      <div className="rounded-lg border border-slate-200 bg-brand-50 px-4 py-3 text-sm text-brand-900">
-        API configurada: <strong>{apiBaseUrl || "/api proxy local"}</strong> · {apiHealthMessage} · Estado de seccion {settingsTab}: <strong>{sectionStatus[settingsTab]}</strong> · {saveStatus}
+      <div className="rounded-lg border border-slate-200 bg-brand-50 px-4 py-3 text-sm text-brand-900">{t('apiConfigurada')}<strong>{apiBaseUrl || "/api proxy local"}</strong> · {apiHealthMessage} · Estado de seccion {settingsTab}: <strong>{Object.getOwnPropertyDescriptor(sectionStatus, settingsTab)?.value as string}</strong> · {saveStatus}
       </div>
 
       {settingsTab === "clinic" && renderClinicSettingsPanel()}
@@ -3375,6 +3430,8 @@ function SettingsView() {
               </div>
               <div className="flex flex-wrap gap-2">{settings.clinical.active_specialties.map((specialty) => <Badge key={specialty} tone="bg-brand-50 text-brand-700">{specialty}</Badge>)}</div>
               <Field label="Agregar especialidad"><Input placeholder="Odontologia, cardiologia..." onKeyDown={(event) => { if (event.key === "Enter" && event.currentTarget.value.trim()) { const value = event.currentTarget.value.trim(); setSettings((c) => ({ ...c, clinical: { ...c.clinical, active_specialties: [...c.clinical.active_specialties, value] } })); event.currentTarget.value = ""; } }} /></Field>
+
+
             </div>
           </Card>
         </div>
@@ -3411,8 +3468,8 @@ function SettingsView() {
                 <Field label="Client Secret"><Input type="password" placeholder={settings.agenda.google_calendar.has_client_secret ? "********" : "Pegar Client Secret"} onChange={(e) => setSettings((c) => ({ ...c, agenda: { ...c.agenda, google_calendar: { ...c.agenda.google_calendar, client_secret: e.target.value } } }))} /></Field>
                 <Field label="Redirect URI"><Input value={settings.agenda.google_calendar.redirect_uri ?? `${apiBaseUrl.replace(/\/$/, "")}/api/settings/google-calendar/oauth/callback`} onChange={(e) => setSettings((c) => ({ ...c, agenda: { ...c.agenda, google_calendar: { ...c.agenda.google_calendar, redirect_uri: e.target.value } } }))} /></Field>
                 <div className="flex flex-wrap gap-2">
-                  <PrimaryButton icon={<Calendar className="h-4 w-4" />} onClick={authorizeGoogle}>Autorizar Google</PrimaryButton>
-                  <SecondaryButton icon={<CheckCircle2 className="h-4 w-4" />} onClick={testGoogleSync}>Probar sync</SecondaryButton>
+                  <PrimaryButton icon={<Calendar className="h-4 w-4" />} onClick={authorizeGoogle}>{t('autorizarGoogle')}</PrimaryButton>
+                  <SecondaryButton icon={<CheckCircle2 className="h-4 w-4" />} onClick={testGoogleSync}>{t('probarSync')}</SecondaryButton>
                 </div>
               </div>
             </Card>
@@ -3448,9 +3505,9 @@ function SettingsView() {
             <div className="grid gap-4 p-5 md:grid-cols-[1fr_auto] md:items-end">
               <Field label="URL base del API"><Input value={apiBaseUrl} onChange={(e) => setApiBaseUrl(e.target.value)} /></Field>
               <div className="flex flex-wrap gap-2">
-                <SecondaryButton icon={<Activity className="h-4 w-4" />} onClick={() => void testApiBase()}>Probar API</SecondaryButton>
-                <SecondaryButton icon={<Home className="h-4 w-4" />} onClick={() => void useLocalApi()}>Usar API local</SecondaryButton>
-                <PrimaryButton icon={<CheckCircle2 className="h-4 w-4" />} onClick={() => void saveValidatedApi()}>Guardar API validada</PrimaryButton>
+                <SecondaryButton icon={<Activity className="h-4 w-4" />} onClick={() => void testApiBase()}>{t('probarApi')}</SecondaryButton>
+                <SecondaryButton icon={<Home className="h-4 w-4" />} onClick={() => void useLocalApi()}>{t('usarApiLocal')}</SecondaryButton>
+                <PrimaryButton icon={<CheckCircle2 className="h-4 w-4" />} onClick={() => void saveValidatedApi()}>{t('guardarApiValidada')}</PrimaryButton>
               </div>
             </div>
             <div className="flex flex-wrap gap-3 border-t border-slate-100 p-5">{Object.entries(settings.modules).map(([module, enabled]) => <Toggle key={module} checked={enabled} label={module} onChange={(checked) => setSettings((c) => ({ ...c, modules: { ...c.modules, [module]: checked } }))} />)}</div>
@@ -3506,7 +3563,8 @@ function RbacRolePermissionsPanel() {
 
   const selectedRole = roles.find((role) => role.id === selectedRoleId) ?? null;
   const permissionsByModule = permissions.reduce<Record<string, AdminPermission[]>>((acc, permission) => {
-    acc[permission.module] = [...(acc[permission.module] ?? []), permission];
+    const existing = Object.getOwnPropertyDescriptor(acc, permission.module)?.value ?? [];
+    Reflect.set(acc, permission.module, [...existing, permission]);
     return acc;
   }, {});
 
@@ -3577,7 +3635,7 @@ function RbacRolePermissionsPanel() {
           <Field label="Crear rol personalizado">
             <Input value={newRoleName} onChange={(event) => setNewRoleName(event.target.value)} placeholder="Ej. Auditor clinico" />
           </Field>
-          <SecondaryButton icon={<Plus className="h-4 w-4" />} onClick={createRole} disabled={saving}>Crear rol</SecondaryButton>
+          <SecondaryButton icon={<Plus className="h-4 w-4" />} onClick={createRole} disabled={saving}>{t('crearRol')}</SecondaryButton>
         </div>
         <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
           {Object.entries(permissionsByModule).map(([module, modulePermissions]) => (
@@ -3750,20 +3808,20 @@ function UsersView() {
 
   return (
     <div className="grid gap-6">
-      <PageHeader title="Usuarios y permisos" subtitle="Administracion real de usuarios, roles, sedes, 2FA y permisos efectivos." action={<PrimaryButton icon={<UserCog className="h-4 w-4" />} onClick={resetForm}>Nuevo usuario</PrimaryButton>} />
+      <PageHeader title="Usuarios y permisos" subtitle="Administracion real de usuarios, roles, sedes, 2FA y permisos efectivos." action={<PrimaryButton icon={<UserCog className="h-4 w-4" />} onClick={resetForm}>{t('nuevoUsuario')}</PrimaryButton>} />
       <NoticeBanner notice={notice} />
       <div className="grid gap-6 xl:grid-cols-[1fr_420px]">
         <Card title="Equipo">
           <div className="grid gap-3 border-b border-slate-100 p-5 md:grid-cols-[1fr_180px_160px]">
             <Input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Buscar usuario, correo o rol" />
             <select value={roleFilter} onChange={(event) => setRoleFilter(event.target.value)} className="h-10 rounded-md border border-slate-300 bg-white px-3 text-sm text-slate-900">
-              <option value="todos">Todos los roles</option>
+              <option value="todos">{t('todosLosRoles')}</option>
               {roles.map((role) => <option key={role.id} value={role.id}>{role.name}</option>)}
             </select>
             <select value={statusFilter} onChange={(event) => setStatusFilter(event.target.value)} className="h-10 rounded-md border border-slate-300 bg-white px-3 text-sm text-slate-900">
-              <option value="todos">Todos</option>
-              <option value="activos">Activos</option>
-              <option value="inactivos">Inactivos</option>
+              <option value="todos">{t('todos')}</option>
+              <option value="activos">{t('activos')}</option>
+              <option value="inactivos">{t('inactivos')}</option>
             </select>
           </div>
           <div className="overflow-x-auto">
@@ -3780,15 +3838,15 @@ function UsersView() {
                         <p className="font-semibold text-slate-900">{user.full_name}</p>
                         <p className="text-xs text-slate-500">{user.email}</p>
                       </td>
-                      <td className="px-5 py-4"><div className="flex flex-wrap gap-1">{user.roles.length ? user.roles.map((role) => <Badge key={`${user.id}-${role.id}`} tone="bg-brand-50 text-brand-700">{role.name}</Badge>) : <Badge>sin rol</Badge>}</div></td>
+                      <td className="px-5 py-4"><div className="flex flex-wrap gap-1">{user.roles.length ? user.roles.map((role) => <Badge key={`${user.id}-${role.id}`} tone="bg-brand-50 text-brand-700">{role.name}</Badge>) : <Badge>{t('sinRol')}</Badge>}</div></td>
                       <td className="px-5 py-4 text-slate-600">{branchName(user.branch_id)}</td>
                       <td className="px-5 py-4"><Badge tone={user.two_factor_enabled ? "bg-emerald-50 text-emerald-700" : "bg-amber-50 text-amber-700"}>{user.two_factor_enabled ? "activo" : "opcional"}</Badge></td>
                       <td className="px-5 py-4"><Badge tone={disabled ? "bg-rose-50 text-rose-700" : "bg-emerald-50 text-emerald-700"}>{disabled ? "inactivo" : "activo"}</Badge></td>
                       <td className="px-5 py-4">
                         <div className="flex flex-wrap gap-2">
-                          <SecondaryButton onClick={() => editUser(user)}>Editar</SecondaryButton>
-                          <SecondaryButton onClick={() => void loadEffectivePermissions(user.id)}>Permisos</SecondaryButton>
-                          {disabled ? <PrimaryButton onClick={() => void reactivateUser(user.id)}>Reactivar</PrimaryButton> : <SecondaryButton onClick={() => void deactivateUser(user.id)}>Desactivar</SecondaryButton>}
+                          <SecondaryButton onClick={() => editUser(user)}>{t('editar')}</SecondaryButton>
+                          <SecondaryButton onClick={() => void loadEffectivePermissions(user.id)}>{t('permisos')}</SecondaryButton>
+                          {disabled ? <PrimaryButton onClick={() => void reactivateUser(user.id)}>{t('reactivar')}</PrimaryButton> : <SecondaryButton onClick={() => void deactivateUser(user.id)}>{t('desactivar')}</SecondaryButton>}
                         </div>
                       </td>
                     </tr>
@@ -3818,7 +3876,7 @@ function UsersView() {
             </div>
             <Field label="Telefono"><Input value={form.phone} onChange={(event) => updateForm("phone", event.target.value)} /></Field>
             <div className="grid gap-2 rounded-lg border border-slate-200 p-3">
-              <p className="text-sm font-semibold text-slate-800">Roles reales</p>
+              <p className="text-sm font-semibold text-slate-800">{t('rolesReales')}</p>
               {roles.map((role) => <Toggle key={role.id} checked={form.role_ids.includes(role.id)} onChange={(checked) => toggleRole(role.id, checked)} label={role.name} />)}
             </div>
             <div className="flex flex-wrap gap-4">
@@ -3827,12 +3885,12 @@ function UsersView() {
             </div>
             {effectivePermissions.length > 0 && (
               <div className="rounded-lg border border-slate-200 p-3">
-                <p className="mb-2 text-sm font-semibold text-slate-800">Permisos efectivos</p>
+                <p className="mb-2 text-sm font-semibold text-slate-800">{t('permisosEfectivos')}</p>
                 <div className="flex flex-wrap gap-2">{effectivePermissions.map((permission) => <Badge key={permission}>{permission}</Badge>)}</div>
               </div>
             )}
             <div className="flex flex-wrap justify-end gap-2">
-              <SecondaryButton onClick={resetForm}>Limpiar</SecondaryButton>
+              <SecondaryButton onClick={resetForm}>{t('limpiar')}</SecondaryButton>
               <PrimaryButton onClick={() => void saveUser()} disabled={loading}>{loading ? "Guardando..." : "Guardar usuario"}</PrimaryButton>
             </div>
           </div>
@@ -3853,7 +3911,7 @@ function SupportView({ tickets, onCreateTicket }: { tickets: RawRecord[]; onCrea
   ]);
   return (
     <div className="grid gap-6">
-      <PageHeader title="Soporte y tickets" subtitle="Mesa de ayuda interna, base de conocimiento y comentarios." action={<PrimaryButton icon={<Ticket className="h-4 w-4" />} onClick={onCreateTicket}>Nuevo ticket</PrimaryButton>} />
+      <PageHeader title="Soporte y tickets" subtitle="Mesa de ayuda interna, base de conocimiento y comentarios." action={<PrimaryButton icon={<Ticket className="h-4 w-4" />} onClick={onCreateTicket}>{t('nuevoTicket')}</PrimaryButton>} />
       <div className="grid gap-6 xl:grid-cols-[1fr_340px]">
         <TableCard title="Tickets" headers={["Asunto", "Modulo", "Prioridad", "Estado", "Asignado"]} rows={ticketRows.length ? ticketRows : [["Sin tickets", "soporte", "media", "abierto", "Sin asignar"]]} />
         <Card title="Base de conocimiento">
@@ -3910,8 +3968,8 @@ function HelpAgent({ goTo, notify }: { goTo: (view: ViewKey) => void; notify: (n
         <div className="mb-3 w-[min(420px,calc(100vw-2rem))] overflow-hidden rounded-lg border border-slate-200 bg-white shadow-2xl">
           <div className="flex items-center justify-between border-b border-slate-100 px-4 py-3">
             <div>
-              <p className="font-bold text-slate-900">Agente de ayuda DelMat</p>
-              <p className="text-xs text-slate-500">Diagnostico real de API, CIE-10, Google, IA y PACS.</p>
+              <p className="font-bold text-slate-900">{t('agenteDeAyudaDelmat')}</p>
+              <p className="text-xs text-slate-500">{t('diagnosticoRealDeApiCie10Googl')}</p>
             </div>
             <button className="rounded-md border border-slate-200 p-2 text-slate-500 hover:bg-slate-50" onClick={() => setOpen(false)}><X className="h-4 w-4" /></button>
           </div>
@@ -3930,7 +3988,7 @@ function HelpAgent({ goTo, notify }: { goTo: (view: ViewKey) => void; notify: (n
                 <div key={issue.code} className={cx("rounded-lg border p-3 text-sm", issue.severity === "error" ? "border-rose-200 bg-rose-50 text-rose-800" : issue.severity === "warn" ? "border-amber-200 bg-amber-50 text-amber-900" : "border-slate-200 bg-slate-50 text-slate-700")}>
                   <p className="font-semibold">{issue.code}</p>
                   <p className="mt-1">{issue.message}</p>
-                  {issue.action && <button className="mt-2 text-sm font-semibold text-brand-700 hover:underline" onClick={() => executeAction(issue.action)}>Ir a corregir</button>}
+                  {issue.action && <button className="mt-2 text-sm font-semibold text-brand-700 hover:underline" onClick={() => executeAction(issue.action)}>{t('irACorregir')}</button>}
                 </div>
               ))}
             </div>
@@ -4001,7 +4059,7 @@ function TableCard({ title, headers, rows }: { title: string; headers: string[];
               <tr key={`${title}-${rowIndex}`} className="hover:bg-slate-50">
                 {row.map((cell, index) => (
                   <td key={`${title}-${rowIndex}-${index}`} className={cx("px-5 py-4", index === 0 ? "font-semibold text-slate-900" : "text-slate-600")}>
-                    {typeof cell === "string" && statusStyles[cell] ? <Badge>{cell}</Badge> : cell}
+                    {typeof cell === "string" && Object.getOwnPropertyDescriptor(statusStyles, cell)?.value ? <Badge>{cell}</Badge> : cell}
                   </td>
                 ))}
               </tr>
@@ -4072,7 +4130,7 @@ function SidePanel({
       <button className="flex-1 bg-slate-900/30" aria-label="Cerrar panel" onClick={close} />
       <aside className="flex h-full w-full max-w-lg flex-col bg-white shadow-xl">
         <div className="flex h-16 items-center justify-between border-b border-slate-200 px-5">
-          <h2 className="text-lg font-bold text-slate-900">{titleByPanel[panel]}</h2>
+          <h2 className="text-lg font-bold text-slate-900">{Object.getOwnPropertyDescriptor(titleByPanel, panel)?.value as string}</h2>
           <HeaderAction label="Cerrar" icon={<X className="h-4 w-4" />} onClick={close} />
         </div>
         <div className="flex-1 overflow-y-auto p-5">
@@ -4147,14 +4205,14 @@ function PatientForm({ saving, onSubmit, onCancel, initialPatient }: { saving: b
             {photoName && <p className="text-center text-xs text-slate-500">{photoName}</p>}
           </div>
           <div className="rounded-lg border border-amber-100 bg-amber-50">
-            <div className="border-b border-amber-100 px-4 py-3 text-xs font-bold uppercase text-slate-700">Notas internas</div>
+            <div className="border-b border-amber-100 px-4 py-3 text-xs font-bold uppercase text-slate-700">{t('notasInternas')}</div>
             <TextArea className="min-h-36 rounded-none border-0 bg-transparent focus:ring-0" value={form.internalNotes} onChange={(e) => update("internalNotes", e.target.value)} />
           </div>
-          <div className="rounded-lg bg-brand-50 p-3 text-sm text-brand-700">Notas para uso interno de la organizacion.</div>
+          <div className="rounded-lg bg-brand-50 p-3 text-sm text-brand-700">{t('notasParaUsoInternoDeLaOrganiz')}</div>
         </aside>
         <section className="grid gap-5">
           <div>
-            <h3 className="text-lg font-bold text-slate-900">Informacion General</h3>
+            <h3 className="text-lg font-bold text-slate-900">{t('informacionGeneral')}</h3>
             <div className="mt-2 border-t border-slate-200 pt-4" />
           </div>
           <Field label="Grupo de pacientes"><Input value={form.patientGroup} onChange={(e) => update("patientGroup", e.target.value)} /></Field>
@@ -4166,10 +4224,10 @@ function PatientForm({ saving, onSubmit, onCancel, initialPatient }: { saving: b
             <Field label="Fecha de nacimiento *"><Input type="date" value={form.birthDate} onChange={(e) => update("birthDate", e.target.value)} required /></Field>
             <Field label="Sexo *">
               <select value={form.sex} onChange={(e) => update("sex", e.target.value)} required className="h-10 rounded-md border border-slate-300 bg-white px-3 text-sm text-slate-900">
-                <option value="">Seleccione</option>
-                <option>Femenino</option>
-                <option>Masculino</option>
-                <option>Otro</option>
+                <option value="">{t('seleccione')}</option>
+                <option>{t('femenino')}</option>
+                <option>{t('masculino')}</option>
+                <option>{t('otro')}</option>
               </select>
             </Field>
           </div>
@@ -4181,11 +4239,11 @@ function PatientForm({ saving, onSubmit, onCancel, initialPatient }: { saving: b
           <div className="grid gap-3 md:grid-cols-2">
             <Field label="Tipo de identificacion">
               <select value={form.documentType} onChange={(e) => update("documentType", e.target.value)} className="h-10 rounded-md border border-slate-300 bg-white px-3 text-sm text-slate-900">
-                <option>DNI</option>
+                <option>{t('dni')}</option>
                 <option>CE</option>
-                <option>Pasaporte</option>
-                <option>CURP</option>
-                <option>Otro</option>
+                <option>{t('pasaporte')}</option>
+                <option>{t('curp')}</option>
+                <option>{t('otro')}</option>
               </select>
             </Field>
             <Field label="Numero de Identidad Personal"><Input value={form.documentId} onChange={(e) => update("documentId", e.target.value)} required /></Field>
@@ -4213,7 +4271,7 @@ function PatientForm({ saving, onSubmit, onCancel, initialPatient }: { saving: b
         </div>
       </Card>
       <div className="flex justify-end gap-3">
-        <SecondaryButton type="button" onClick={onCancel}>Cancelar</SecondaryButton>
+        <SecondaryButton type="button" onClick={onCancel}>{t('cancelar')}</SecondaryButton>
         <PrimaryButton type="submit" disabled={saving} icon={<Users className="h-4 w-4" />}>{saving ? "Guardando..." : initialPatient ? "Guardar cambios" : "Guardar paciente"}</PrimaryButton>
       </div>
     </form>
@@ -4263,9 +4321,9 @@ function AppointmentForm({ patients, providers, saving, onSubmit, compact = fals
       </div>
       <Field label="Tipo">
         <select value={form.type} onChange={(event) => update("type", event.target.value)} className="h-10 rounded-md border border-slate-300 bg-white px-3 text-sm text-slate-900">
-          <option value="presencial">Presencial</option>
-          <option value="teleconsulta">Teleconsulta</option>
-          <option value="domicilio">Domicilio</option>
+          <option value="presencial">{t('presencial')}</option>
+          <option value="teleconsulta">{t('teleconsulta')}</option>
+          <option value="domicilio">{t('domicilio')}</option>
         </select>
       </Field>
       <Field label="Motivo"><TextArea value={form.reason} onChange={(e) => update("reason", e.target.value)} placeholder="Motivo de consulta" /></Field>
@@ -4333,13 +4391,13 @@ function NoteForm({ patients, providers, saving, onSubmit }: { patients: Patient
       </Field>
       <Field label="Tipo de nota">
         <select value={form.noteType} onChange={(event) => update("noteType", event.target.value)} className="h-10 rounded-md border border-slate-300 bg-white px-3 text-sm text-slate-900">
-          <option value="soap_evolucion">Evolucion SOAP</option>
-          <option value="indicacion">Indicacion medica</option>
-          <option value="soporte">Soporte</option>
+          <option value="soap_evolucion">{t('evolucionSoap')}</option>
+          <option value="indicacion">{t('indicacionMedica')}</option>
+          <option value="soporte">{t('soporte')}</option>
         </select>
       </Field>
       <div className="rounded-lg border border-slate-200">
-        <div className="border-b border-slate-100 px-4 py-3 text-sm font-bold text-slate-900">Mini HCL - Evolucion SOAP</div>
+        <div className="border-b border-slate-100 px-4 py-3 text-sm font-bold text-slate-900">{t('miniHclEvolucionSoap')}</div>
         <div className="grid gap-4 p-4">
           <Field label="S - Subjetivo"><TextArea value={form.subjective} onChange={(e) => update("subjective", e.target.value)} placeholder="Motivo, sintomas, evolucion referida por el paciente..." /></Field>
           <Field label="O - Objetivo"><TextArea value={form.objective} onChange={(e) => update("objective", e.target.value)} placeholder="Signos vitales, examen fisico, hallazgos y resultados..." /></Field>
