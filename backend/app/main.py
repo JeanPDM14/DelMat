@@ -19,7 +19,7 @@ import os
 import time
 from collections import defaultdict, deque
 from contextlib import asynccontextmanager
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from typing import Any, Deque, Dict, Tuple
 
 from fastapi import Cookie, Depends, FastAPI, File, Form, HTTPException, Request, Response, UploadFile, status
@@ -292,6 +292,70 @@ def system_diagnostics(
 _REFRESH_COOKIE_NAME = "delmat_refresh"
 
 
+def _record_auth_attempt(
+    db: Session,
+    email: str,
+    request: Request,
+    success: bool,
+    reason: str,
+) -> None:
+    """Persiste un intento de login en `auth_attempts` (audit + lockout).
+
+    Captura siempre, incluso si la rama es 429/rate_limited, asi tenemos
+    trazabilidad forense. Solo `reason='bad_password'` cuenta hacia el
+    lockout — chequear en `_is_locked_out`. Si la persistencia falla,
+    NO interrumpe el flujo de login (mejor servir login que ningun audit).
+    """
+    try:
+        ip = request.client.host if request.client else None
+        forwarded = request.headers.get("x-forwarded-for")
+        if forwarded:
+            ip = forwarded.split(",")[0].strip()[:64] or ip
+        ua = (request.headers.get("user-agent") or "")[:255] or None
+        attempt = models.AuthAttempt(
+            email=(email or "").lower().strip()[:255] or "unknown",
+            ip_address=(ip or "")[:64] or None,
+            success=success,
+            reason=reason,
+            user_agent=ua,
+        )
+        db.add(attempt)
+        db.commit()
+    except Exception:
+        logger.exception("No se pudo registrar AuthAttempt email=%s reason=%s", email, reason)
+        try:
+            db.rollback()
+        except Exception:
+            pass
+
+
+def _bad_password_count_in_window(db: Session, email: str) -> int:
+    settings = get_settings()
+    window_start = datetime.now(timezone.utc) - timedelta(minutes=settings.lockout_window_minutes)
+    return (
+        db.query(models.AuthAttempt)
+        .filter(
+            models.AuthAttempt.email == (email or "").lower().strip(),
+            models.AuthAttempt.reason == "bad_password",
+            models.AuthAttempt.created_at >= window_start,
+        )
+        .count()
+    )
+
+
+def _user_is_admin(db: Session, user) -> bool:
+    """Usuarios con `users.manage` son admins; quedan exentos del lockout suave
+    para evitar que un atacante los DOS-lockee y dejen al sistema sin admin.
+    """
+    if user is None:
+        return False
+    try:
+        from .security import get_user_effective_permission_codes
+        return "users.manage" in get_user_effective_permission_codes(db, user.id)
+    except Exception:
+        return False
+
+
 def _set_refresh_cookie(response: Response, plain: str) -> None:
     settings = get_settings()
     response.set_cookie(
@@ -311,35 +375,70 @@ def _delete_refresh_cookie(response: Response) -> None:
 
 @app.post("/api/auth/login", response_model=schemas.LoginResponse, tags=["Auth"])
 def login(payload: schemas.LoginRequest, request: Request, response: Response, db: Session = Depends(get_db)):
+    settings = get_settings()
     ip = request.client.host if request.client else "unknown"
+    email_lc = (payload.email or "").lower().strip()
+
+    # 1) Rate-limit por IP (cota dura, no DOS-lockable porque cuenta IP, no email).
     attempts, limit = _record_login_attempt(ip)
     if attempts > limit:
+        _record_auth_attempt(db, email_lc, request, success=False, reason="rate_limited")
         raise HTTPException(
             status_code=status.HTTP_429_TOO_MANY_REQUESTS,
             detail=f"Demasiados intentos de login. Espere 60s e intente de nuevo.",
         )
 
+    # 2) Resolver usuario (separamos para registrar reason preciso).
     user = (
         db.query(models.User)
-        .filter(models.User.email == payload.email, models.User.deleted_at.is_(None), models.User.is_active.is_(True))
+        .filter(models.User.email == email_lc, models.User.deleted_at.is_(None))
         .first()
     )
-    if not user or not verify_password(payload.password, user.hashed_password):
+
+    # 3) Lockout suave por email (cuenta solo `bad_password` en la ventana).
+    # Se aplica antes del verify para no filtrar info via timing si el lockout
+    # esta activo. Si el usuario es admin (`users.manage`), no se le aplica.
+    if user is not None and not _user_is_admin(db, user):
+        bad = _bad_password_count_in_window(db, email_lc)
+        if bad >= settings.lockout_consecutive_failures:
+            _record_auth_attempt(db, email_lc, request, success=False, reason="locked")
+            raise HTTPException(
+                status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+                detail=(
+                    f"Demasiados intentos fallidos. Reintenta en "
+                    f"{settings.lockout_cooldown_minutes} minutos."
+                ),
+                headers={"Retry-After": str(settings.lockout_cooldown_minutes * 60)},
+            )
+
+    # 4) Usuario inexistente.
+    if user is None:
+        _record_auth_attempt(db, email_lc, request, success=False, reason="unknown_user")
         raise HTTPException(status_code=401, detail="Credenciales invalidas")
+
+    # 5) Usuario deshabilitado.
+    if not user.is_active:
+        _record_auth_attempt(db, email_lc, request, success=False, reason="user_disabled")
+        raise HTTPException(status_code=401, detail="Credenciales invalidas")
+
+    # 6) Verificacion de contrasena.
+    if not verify_password(payload.password, user.hashed_password):
+        _record_auth_attempt(db, email_lc, request, success=False, reason="bad_password")
+        raise HTTPException(status_code=401, detail="Credenciales invalidas")
+
+    # 7) OK: emite tokens y registra el exito.
     token = create_access_token(
         str(user.id),
         {"email": user.email, "role": user.role_title, "organization_id": user.organization_id},
     )
-    # Emite tambien un refresh token y lo coloca en cookie httpOnly.
-    # El access token sigue durando `jwt_expire_minutes` para no romper a
-    # consumidores antiguos; los clientes nuevos pueden llamar
-    # /api/auth/refresh para obtener access tokens cortos (15min).
     try:
         refresh_plain, _rt = issue_refresh_token(db, user, request)
         _set_refresh_cookie(response, refresh_plain)
     except Exception:
         logger.exception("Fallo emitir refresh token en login user_id=%s", user.id)
         # No fallar el login: el access token sigue siendo valido.
+
+    _record_auth_attempt(db, email_lc, request, success=True, reason="ok")
 
     return {"access_token": token, "token_type": "bearer", "user": crud.get_user_with_roles(db, user.id)}
 
