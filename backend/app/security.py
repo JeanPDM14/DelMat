@@ -14,8 +14,10 @@ require_permission para evitar exposicion de PHI sin autenticacion.
 
 from __future__ import annotations
 
+import hashlib
+import secrets as _secrets
 from datetime import datetime, timedelta, timezone
-from typing import Callable, Iterable, Optional
+from typing import Callable, Iterable, Optional, Tuple
 
 from fastapi import Depends, HTTPException, Request, status
 from fastapi.security import OAuth2PasswordBearer
@@ -56,10 +58,22 @@ def verify_password(password: str, hashed_password: str) -> bool:
 # ----------------------------------------------------------------------------
 
 
-def create_access_token(subject: str, extra_claims: Optional[dict] = None) -> str:
+def create_access_token(
+    subject: str,
+    extra_claims: Optional[dict] = None,
+    ttl_minutes: Optional[int] = None,
+) -> str:
+    """Emite un JWT firmado.
+
+    Si `ttl_minutes` es None usa `settings.jwt_expire_minutes` (flujo legacy
+    de un solo token largo). Cuando el frontend usa refresh tokens, pasar
+    explicitamente `settings.access_token_minutes` (15 por default) para
+    obtener un access token corto.
+    """
     settings = get_settings()
+    ttl = ttl_minutes if ttl_minutes is not None else settings.jwt_expire_minutes
     issued_at = datetime.now(timezone.utc)
-    expires_at = issued_at + timedelta(minutes=settings.jwt_expire_minutes)
+    expires_at = issued_at + timedelta(minutes=ttl)
     payload: dict = {
         "sub": str(subject),
         "exp": int(expires_at.timestamp()),
@@ -215,6 +229,164 @@ def ensure_organization_access(user, organization_id: Optional[int]) -> int:
 
 def has_permission(db: Session, user_id: int, code: str) -> bool:
     return code in get_user_effective_permission_codes(db, user_id)
+
+
+# ----------------------------------------------------------------------------
+# Refresh tokens (Phase C)
+# ----------------------------------------------------------------------------
+#
+# El refresh token plano vive solo en la cookie httpOnly del cliente. El
+# servidor guarda unicamente su SHA-256 en `refresh_tokens.token_hash`. Al
+# rotar (cliente pide /api/auth/refresh) el token viejo se revoca y se
+# emite uno nuevo apuntando con `rotated_from_id` al anterior.
+#
+# Esto permite:
+# - Revocar sesiones individuales sin invalidar otras del mismo usuario.
+# - Detectar reuso de un refresh ya rotado (token roto / robado): el lookup
+#   por hash falla porque `revoked_at` esta seteado.
+
+
+def _hash_refresh_token(plain: str) -> str:
+    return hashlib.sha256(plain.encode("utf-8")).hexdigest()
+
+
+def _extract_client_meta(request: Optional[Request]) -> tuple[Optional[str], Optional[str]]:
+    if request is None:
+        return None, None
+    user_agent = None
+    ip_address = None
+    try:
+        user_agent = (request.headers.get("user-agent") or "")[:255] or None
+    except Exception:
+        user_agent = None
+    try:
+        forwarded = request.headers.get("x-forwarded-for")
+        if forwarded:
+            ip_address = forwarded.split(",")[0].strip()[:64]
+        elif request.client is not None:
+            ip_address = (request.client.host or "")[:64] or None
+    except Exception:
+        ip_address = None
+    return user_agent, ip_address
+
+
+def issue_refresh_token(db: Session, user, request: Optional[Request] = None):
+    """Crea un refresh token nuevo y devuelve `(plain_token, RefreshToken)`."""
+    from . import models
+
+    settings = get_settings()
+    plain = _secrets.token_urlsafe(48)
+    user_agent, ip_address = _extract_client_meta(request)
+
+    rt = models.RefreshToken(
+        user_id=user.id,
+        token_hash=_hash_refresh_token(plain),
+        expires_at=datetime.now(timezone.utc) + timedelta(days=settings.refresh_token_days),
+        user_agent=user_agent,
+        ip_address=ip_address,
+    )
+    db.add(rt)
+    db.flush()
+    db.commit()
+    return plain, rt
+
+
+def rotate_refresh_token(db: Session, plain: str, request: Optional[Request] = None):
+    """Verifica el refresh, lo revoca y emite uno nuevo. Devuelve `(user, new_plain, new_rt)`.
+
+    Lanza 401 si el token no existe, esta revocado, expirado, o si el usuario
+    asociado fue deshabilitado.
+    """
+    from . import models
+
+    if not plain:
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Sin refresh token")
+
+    token_hash = _hash_refresh_token(plain)
+    rt = (
+        db.query(models.RefreshToken)
+        .filter(models.RefreshToken.token_hash == token_hash)
+        .first()
+    )
+    now = datetime.now(timezone.utc)
+
+    def _reject(detail: str):
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail=detail)
+
+    if rt is None:
+        _reject("Refresh token invalido")
+    if rt.revoked_at is not None:
+        _reject("Refresh token ya revocado")
+    if rt.expires_at <= now:
+        _reject("Refresh token expirado")
+
+    user = (
+        db.query(models.User)
+        .filter(
+            models.User.id == rt.user_id,
+            models.User.deleted_at.is_(None),
+            models.User.is_active.is_(True),
+        )
+        .first()
+    )
+    if user is None:
+        rt.revoked_at = now
+        db.commit()
+        _reject("Usuario inactivo")
+
+    # Revoca el viejo y emite el nuevo apuntando con rotated_from_id.
+    rt.revoked_at = now
+    db.flush()
+    new_plain = _secrets.token_urlsafe(48)
+    settings = get_settings()
+    user_agent, ip_address = _extract_client_meta(request)
+    new_rt = models.RefreshToken(
+        user_id=user.id,
+        token_hash=_hash_refresh_token(new_plain),
+        expires_at=now + timedelta(days=settings.refresh_token_days),
+        rotated_from_id=rt.id,
+        user_agent=user_agent,
+        ip_address=ip_address,
+    )
+    db.add(new_rt)
+    db.flush()
+    db.commit()
+    return user, new_plain, new_rt
+
+
+def revoke_refresh_token(db: Session, plain: str) -> bool:
+    """Marca el refresh como revocado. Devuelve True si encontro y revoco."""
+    from . import models
+
+    if not plain:
+        return False
+    rt = (
+        db.query(models.RefreshToken)
+        .filter(
+            models.RefreshToken.token_hash == _hash_refresh_token(plain),
+            models.RefreshToken.revoked_at.is_(None),
+        )
+        .first()
+    )
+    if rt is None:
+        return False
+    rt.revoked_at = datetime.now(timezone.utc)
+    db.commit()
+    return True
+
+
+def revoke_all_refresh_tokens_for_user(db: Session, user_id: int) -> int:
+    """Revoca todos los refresh tokens activos del usuario. Devuelve cuantos."""
+    from . import models
+
+    now = datetime.now(timezone.utc)
+    affected = (
+        db.query(models.RefreshToken)
+        .filter(models.RefreshToken.user_id == user_id, models.RefreshToken.revoked_at.is_(None))
+        .update({models.RefreshToken.revoked_at: now}, synchronize_session=False)
+    )
+    db.commit()
+    return int(affected or 0)
 
 
 # Backwards-compat: algunos modulos siguen importando estas constantes
