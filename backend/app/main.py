@@ -22,7 +22,7 @@ from contextlib import asynccontextmanager
 from datetime import datetime, timezone
 from typing import Any, Deque, Dict, Tuple
 
-from fastapi import Depends, FastAPI, File, Form, HTTPException, Request, UploadFile, status
+from fastapi import Cookie, Depends, FastAPI, File, Form, HTTPException, Request, Response, UploadFile, status
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
@@ -36,8 +36,11 @@ from .security import (
     create_access_token,
     get_current_user,
     get_optional_user,
+    issue_refresh_token,
     require_any_permission,
     require_permission,
+    revoke_refresh_token,
+    rotate_refresh_token,
     verify_password,
 )
 from .seed import ensure_demo_data as ensure_initial_data
@@ -286,8 +289,28 @@ def system_diagnostics(
 # ---------------------------------------------------------------------------
 
 
+_REFRESH_COOKIE_NAME = "delmat_refresh"
+
+
+def _set_refresh_cookie(response: Response, plain: str) -> None:
+    settings = get_settings()
+    response.set_cookie(
+        key=_REFRESH_COOKIE_NAME,
+        value=plain,
+        max_age=settings.refresh_token_days * 24 * 3600,
+        secure=settings.cookie_secure,
+        httponly=True,
+        samesite=settings.cookie_samesite,
+        path="/api/auth",
+    )
+
+
+def _delete_refresh_cookie(response: Response) -> None:
+    response.delete_cookie(_REFRESH_COOKIE_NAME, path="/api/auth")
+
+
 @app.post("/api/auth/login", response_model=schemas.LoginResponse, tags=["Auth"])
-def login(payload: schemas.LoginRequest, request: Request, db: Session = Depends(get_db)):
+def login(payload: schemas.LoginRequest, request: Request, response: Response, db: Session = Depends(get_db)):
     ip = request.client.host if request.client else "unknown"
     attempts, limit = _record_login_attempt(ip)
     if attempts > limit:
@@ -307,7 +330,65 @@ def login(payload: schemas.LoginRequest, request: Request, db: Session = Depends
         str(user.id),
         {"email": user.email, "role": user.role_title, "organization_id": user.organization_id},
     )
+    # Emite tambien un refresh token y lo coloca en cookie httpOnly.
+    # El access token sigue durando `jwt_expire_minutes` para no romper a
+    # consumidores antiguos; los clientes nuevos pueden llamar
+    # /api/auth/refresh para obtener access tokens cortos (15min).
+    try:
+        refresh_plain, _rt = issue_refresh_token(db, user, request)
+        _set_refresh_cookie(response, refresh_plain)
+    except Exception:
+        logger.exception("Fallo emitir refresh token en login user_id=%s", user.id)
+        # No fallar el login: el access token sigue siendo valido.
+
     return {"access_token": token, "token_type": "bearer", "user": crud.get_user_with_roles(db, user.id)}
+
+
+@app.post("/api/auth/refresh", tags=["Auth"])
+def refresh_access_token(
+    request: Request,
+    response: Response,
+    db: Session = Depends(get_db),
+    delmat_refresh: str | None = Cookie(default=None),
+):
+    """Rota el refresh token y emite un access token corto (15min por default).
+
+    Requiere cookie httpOnly `delmat_refresh` en el request. Si el refresh es
+    invalido, revocado o expirado responde 401. En caso de exito setea la
+    nueva cookie y devuelve el access token nuevo.
+    """
+    if not delmat_refresh:
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Sin refresh token")
+
+    user, new_plain, _rt = rotate_refresh_token(db, delmat_refresh, request)
+    settings = get_settings()
+    access = create_access_token(
+        str(user.id),
+        {"email": user.email, "role": user.role_title, "organization_id": user.organization_id},
+        ttl_minutes=settings.access_token_minutes,
+    )
+    _set_refresh_cookie(response, new_plain)
+    return {
+        "access_token": access,
+        "token_type": "bearer",
+        "expires_in": settings.access_token_minutes * 60,
+    }
+
+
+@app.post("/api/auth/logout", tags=["Auth"])
+def logout(
+    response: Response,
+    db: Session = Depends(get_db),
+    delmat_refresh: str | None = Cookie(default=None),
+):
+    """Invalida el refresh token y borra la cookie. Es seguro llamarlo sin sesion."""
+    if delmat_refresh:
+        try:
+            revoke_refresh_token(db, delmat_refresh)
+        except Exception:
+            logger.exception("Fallo revocar refresh token en logout")
+    _delete_refresh_cookie(response)
+    return {"status": "ok"}
 
 
 # ---------------------------------------------------------------------------
