@@ -807,3 +807,42 @@ class DataExportJob(Base, TimestampMixin):
     file_url = Column(String(500), nullable=True)
     record_count = Column(Integer, default=0)
     notes = Column(Text, nullable=True)
+
+
+class RefreshToken(Base, TimestampMixin):
+    """Refresh token persistido (hash SHA-256) para rotacion en cookie httpOnly.
+
+    El plano nunca se guarda: el cliente lleva el plano en cookie, el servidor
+    busca por hash. `rotated_from_id` apunta al token anterior cuando se rota,
+    util para auditar cadenas de refresh.
+    """
+
+    __tablename__ = "refresh_tokens"
+
+    id = Column(Integer, primary_key=True, index=True)
+    user_id = Column(Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    token_hash = Column(String(128), unique=True, nullable=False, index=True)
+    issued_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+    expires_at = Column(DateTime(timezone=True), nullable=False, index=True)
+    revoked_at = Column(DateTime(timezone=True), nullable=True)
+    rotated_from_id = Column(Integer, ForeignKey("refresh_tokens.id", ondelete="SET NULL"), nullable=True)
+    user_agent = Column(String(255), nullable=True)
+    ip_address = Column(String(64), nullable=True)
+
+
+class AuthAttempt(Base, TimestampMixin):
+    """Registro auditable de intentos de login para lockout suave y forenses.
+
+    `reason` toma valores: 'ok', 'bad_password', 'user_disabled', 'unknown_user',
+    'rate_limited', 'locked'. Solo 'bad_password' cuenta hacia el lockout (asi
+    el rate-limit por IP no DOS-lockea cuentas de victimas).
+    """
+
+    __tablename__ = "auth_attempts"
+
+    id = Column(Integer, primary_key=True, index=True)
+    email = Column(String(255), nullable=False, index=True)
+    ip_address = Column(String(64), nullable=True, index=True)
+    success = Column(Boolean, nullable=False, default=False)
+    reason = Column(String(64), nullable=False)
+    user_agent = Column(String(255), nullable=True)
